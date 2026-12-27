@@ -768,6 +768,12 @@ Function NotepadPageMain
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
+  ; Realize the page dialog before its children exist: controls
+  ; created into a visible parent gain their on-screen regions at
+  ; creation, and a window shown after its children were built never
+  ; paints them - the finish page rendered empty on the release
+  ; runner for exactly that reason.
+  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -1027,6 +1033,12 @@ Function NotepadPageFinish
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
+  ; Realize the page dialog before its children exist: controls
+  ; created into a visible parent gain their on-screen regions at
+  ; creation, and a window shown after its children were built never
+  ; paints them - the finish page rendered empty on the release
+  ; runner for exactly that reason.
+  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -1117,6 +1129,12 @@ Function un.NotepadPageConfirm
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
+  ; Realize the page dialog before its children exist: controls
+  ; created into a visible parent gain their on-screen regions at
+  ; creation, and a window shown after its children were built never
+  ; paints them - the finish page rendered empty on the release
+  ; runner for exactly that reason.
+  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -1272,6 +1290,12 @@ Function un.NotepadPageDone
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
+  ; Realize the page dialog before its children exist: controls
+  ; created into a visible parent gain their on-screen regions at
+  ; creation, and a window shown after its children were built never
+  ; paints them - the finish page rendered empty on the release
+  ; runner for exactly that reason.
+  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
