@@ -618,143 +618,6 @@ _notepad_logo_ready:
     Pop $NotepadRailVer
   FunctionEnd
 
-  ; Native twins of the constructors above, for the INSTFILES page:
-  ; that page is not an nsDialogs page and has no container, and the
-  ; NSD constructors called without nsDialogs::Create corrupt the
-  ; interpreter's stack and blank the page. These build the same
-  ; controls with CreateWindowExW as children of the outer dialog; they
-  ; die with the page, so no cleanup is needed.
-
-  ; $NotepadPX/PY/PSize in (the logo), the STATIC handle out on the
-  ; stack. $0/$1/$2 are saved; the handle rides the unsaved $3.
-  Function ${PREFIX}NotepadCreateNativeIcon
-    Push $0
-    Push $1
-    Push $2
-    Push $NotepadPSize
-    Call ${PREFIX}NotepadScale
-    Pop $1             ; the icon's pixel size at this DPI
-    System::Call "kernel32::GetModuleHandleW(i 0) p .r2"
-    System::Call "comctl32::LoadIconWithScaleDown(p r2, i 1, i $1, i $1, *p .r3) i ."
-    IntCmp $3 0 0 _notepad_native_icon_ready _notepad_native_icon_ready
-    System::Call "user32::LoadImageW(p r2, i 1, i 1, i $1, i $1, i 0) p .r3" ; IMAGE_ICON, resource 1
-    IntCmp $3 0 0 _notepad_native_icon_ready _notepad_native_icon_ready
-    System::Alloc 352  ; SHFILEINFOW
-    Pop $2
-    System::Call "shell32::SHGetFileInfoW(t '$EXEPATH', i 0, p r2, i 352, i 0x100) i ." ; SHGFI_ICON
-    System::Call "*$2(p .r3)"
-    System::Free $2
-_notepad_native_icon_ready:
-    System::Call "user32::CreateWindowExW(i 0, w 'STATIC', w '', i 0x50000003, i 0, i 0, i 0, i 0, p $NotepadInner, i 3001, p 0, p 0) p .r2" ; WS_CHILD|WS_VISIBLE|SS_ICON
-    SendMessage $2 0x0170 $3 0 ; STM_SETICON
-    StrCpy $3 $2       ; the STATIC handle rides the unsaved $3
-    Pop $2
-    Pop $1
-    Pop $0
-    Push $3
-    Push $3
-    Call ${PREFIX}NotepadMoveControl
-  FunctionEnd
-
-  ; $NotepadPX/PY/PW/PH/PText/PFont/PInk in (1 ink, 2 ink2, 3 accent,
-  ; 4 rail ink, 5 rail muted), the control handle out on the stack.
-  ; Same register protocol as NotepadCreateText: $0/$1/$2 saved, the
-  ; handle rides the unsaved $3.
-  Function ${PREFIX}NotepadCreateNativeText
-    Push $0
-    Push $1
-    Push $2
-    System::Call "user32::CreateWindowExW(i 0, w 'STATIC', w '$NotepadPText', i 0x50000000, i 0, i 0, i 0, i 0, p $NotepadInner, i 3002, p 0, p 0) p .r3" ; WS_CHILD|WS_VISIBLE
-    SendMessage $3 ${WM_SETFONT} $NotepadPFont 1
-    !insertmacro NotepadBgColors $0 $1 $2
-    ${If} $NotepadPInk == 3
-      StrCpy $0 $2
-    ${ElseIf} $NotepadPInk == 2
-      StrCpy $0 $1
-    ${EndIf}
-    ${If} $NotepadPInk == 4
-      SetCtlColors $3 "${NOTEPAD_RAIL_INK}" "${NOTEPAD_RAIL_BG}"
-    ${ElseIf} $NotepadPInk == 5
-      SetCtlColors $3 "${NOTEPAD_RAIL_MUTED}" "${NOTEPAD_RAIL_BG}"
-    ${ElseIf} $NotepadDark == "1"
-      SetCtlColors $3 "$0" 0x001C1D24
-    ${Else}
-      SetCtlColors $3 "$0" 0x00ECEEF3
-    ${EndIf}
-    Pop $2
-    Pop $1
-    Pop $0
-    Push $3
-    Push $3
-    Call ${PREFIX}NotepadMoveControl
-  FunctionEnd
-
-  ; The brand rail on the INSTFILES page, built from native twins: the
-  ; navy panel and the accent rule (plain STATICs painted with the
-  ; rail palette), then the logo, the wordmark, the tagline and the
-  ; version through the native icon and text constructors.
-  Function ${PREFIX}NotepadCreateNativeRail
-    Push $0
-    Push $1
-    Push $2
-
-    ; The content surface. The inner dialog's own background erase never
-    ; takes the palette (SetCtlColors does not reach a dialog's own
-    ; erase, and the class brush only answers where nothing else
-    ; paints), so a full-bleed static does the painting instead - the
-    ; same mechanism that paints the rail panel below.
-    !insertmacro NotepadPosAt 0 0 560 400
-    System::Call "user32::CreateWindowExW(i 0, w 'STATIC', w '', i 0x50000000, i 0, i 0, i 0, i 0, p $NotepadInner, i 3006, p 0, p 0) p .r2" ; WS_CHILD|WS_VISIBLE
-    ${If} $NotepadDark == "1"
-      SetCtlColors $2 "" 0x001C1D24
-    ${Else}
-      SetCtlColors $2 "" 0x00ECEEF3
-    ${EndIf}
-    Push $2
-    Push $2
-    Call ${PREFIX}NotepadMoveControl
-
-    !insertmacro NotepadPosAt 0 0 176 400
-    System::Call "user32::CreateWindowExW(i 0, w 'STATIC', w '', i 0x50000000, i 0, i 0, i 0, i 0, p $NotepadInner, i 3003, p 0, p 0) p .r0" ; WS_CHILD|WS_VISIBLE
-    SetCtlColors $0 "" "${NOTEPAD_RAIL_BG}"
-    Push $0
-    Push $0
-    Call ${PREFIX}NotepadMoveControl
-    Pop $NotepadRailPanel
-
-    !insertmacro NotepadPosAt 28 122 44 3
-    System::Call "user32::CreateWindowExW(i 0, w 'STATIC', w '', i 0x50000000, i 0, i 0, i 0, i 0, p $NotepadInner, i 3004, p 0, p 0) p .r1" ; WS_CHILD|WS_VISIBLE
-    ${If} $NotepadDark == "1"
-      SetCtlColors $1 "" 0x004CC2FF
-    ${Else}
-      SetCtlColors $1 "" 0x002F6FED
-    ${EndIf}
-    Push $1
-    Push $1
-    Call ${PREFIX}NotepadMoveControl
-    Pop $NotepadRailRule
-
-    !insertmacro NotepadLogoAt 28 36 64
-    Call ${PREFIX}NotepadCreateNativeIcon
-    Pop $NotepadLogo
-    SetCtlColors $NotepadLogo "" "${NOTEPAD_RAIL_BG}"
-
-    !insertmacro NotepadTextAt 28 136 132 40 "Notepad" $NotepadHFontTitle 4
-    Call ${PREFIX}NotepadCreateNativeText
-    Pop $NotepadRailWord
-
-    !insertmacro NotepadTextAt 28 184 128 60 "$(NotepadTagline)" $NotepadHFontSmall 5
-    Call ${PREFIX}NotepadCreateNativeText
-    Pop $NotepadRailTag
-
-    !insertmacro NotepadTextAt 28 356 128 18 "v${DISPLAYVERSION}" $NotepadHFontSmall 5
-    Call ${PREFIX}NotepadCreateNativeText
-    Pop $NotepadRailVer
-    Pop $2
-    Pop $1
-    Pop $0
-  FunctionEnd
-
 !macroend
 
 ; The call-site macros: set the parameters, call, pop the handle.
@@ -822,15 +685,8 @@ _notepad_native_icon_ready:
   Push $0
   Call ${PREFIX}NotepadMoveControl
 
-  GetDlgItem $0 $NotepadInner 1027 ; Show details (inner-dialog child)
-  ShowWindow $0 ${SW_SHOW}
-  SendMessage $0 ${WM_SETFONT} $NotepadHFontSmall 1
-  !insertmacro NotepadPosAt 204 351 88 26
-  Push $0
-  Call ${PREFIX}NotepadMoveControl
-
-  GetDlgItem $0 $NotepadInner 1016 ; The details log (inner-dialog child)
-  ShowWindow $0 ${SW_HIDE} ; hidden until the toggle asks for it
+  ; The details listview is the page's full-bleed surface and log; the
+  ; toggle retires and the list keeps the geometry the hook gave it.
   ${If} $NotepadDark == "1"
     SetCtlColors $0 0x00F1F2F6 0x00262732
   ${Else}
@@ -1062,15 +918,11 @@ Function NotepadPageProgressShow
   Call NotepadApplyWindowTheme
 
   ; INSTFILES has no nsDialogs container: NSIS shows its own id-less
-  ; inner dialog over a plain 1018 rect, and the live progress
-  ; controls hang off the former. GetDlgItem searches direct children
-  ; only, so the two containers are made the styled surface themselves
-  ; - full-bleed, palette-colored, pinned to the bottom of the z-order
-  ; beneath the rail, the title and the footer created below - and
-  ; every stock control is addressed through the inner dialog. Without
-  ; this the stock white rectangle floated in the middle of the styled
-  ; window and the restyles through the outer window silently did
-  ; nothing.
+  ; inner dialog over a plain 1018 rect, and the live progress controls
+  ; hang off the former. GetDlgItem searches direct children only, so
+  ; the two containers are made the styled surface themselves -
+  ; full-bleed, palette-colored, pinned to the bottom of the z-order -
+  ; and every stock control is addressed through the inner dialog.
   Call NotepadFindInnerDialog
   Pop $NotepadInner
 
@@ -1082,47 +934,36 @@ Function NotepadPageProgressShow
     Call NotepadScale
     Pop $1
     System::Call "user32::SetWindowPos(p $NotepadInner, p 0, i 0, i 0, i r0, i r1, i 0x250) i ."
-    ${If} $NotepadDark == "1"
-      SetCtlColors $NotepadInner 0x00F1F2F6 0x001C1D24
-    ${Else}
-      SetCtlColors $NotepadInner 0x001B1C22 0x00ECEEF3
-    ${EndIf}
     System::Call "user32::SetWindowPos(p $NotepadInner, p 1, i 0, i 0, i 0, i 0, i 0x13) i ." ; HWND_BOTTOM
-    ; Realize the inner dialog before its children exist: controls
-    ; created into a visible parent gain their on-screen regions at
-    ; creation time, while children of a window shown later never do
-    ; under Wine - and the rail and title would render only by luck.
-    System::Call "user32::ShowWindow(p $NotepadInner, i 8) i ." ; SW_SHOWNA
   ${EndIf}
 
   GetDlgItem $0 $HWNDPARENT 1018
   !insertmacro NotepadPosAt 0 0 560 400
   Push $0
   Call NotepadMoveControl
+
+  ; The details listview doubles as the full-bleed surface: its color
+  ; messages are the one control paint that works everywhere, so the
+  ; page's background and its log are the same control - the log is the
+  ; content, always visible, exactly the release notes' own detail
+  ; view. Everything the user reads during the install is real text
+  ; from the run.
+  GetDlgItem $0 $NotepadInner 1016
   ${If} $NotepadDark == "1"
-    SetCtlColors $0 0x00F1F2F6 0x001C1D24
+    SendMessage $0 0x1001 0 0x001C1D24 ; LVM_SETBKCOLOR
+    SendMessage $0 0x1002 0 0x001C1D24 ; LVM_SETTEXTBKCOLOR
+    SendMessage $0 0x1000 0 0x00A9ADBB ; LVM_SETTEXTCOLOR
   ${Else}
-    SetCtlColors $0 0x001B1C22 0x00ECEEF3
+    SendMessage $0 0x1001 0 0x00ECEEF3 ; LVM_SETBKCOLOR
+    SendMessage $0 0x1002 0 0x00ECEEF3 ; LVM_SETTEXTBKCOLOR
+    SendMessage $0 0x1000 0 0x005B5F6D ; LVM_SETTEXTCOLOR
   ${EndIf}
-  System::Call "user32::SetWindowPos(p $0, p 1, i 0, i 0, i 0, i 0, i 0x13) i ." ; HWND_BOTTOM, above the inner dialog
-
-  ; The rail and the title through the page's native twins, parented to
-  ; the inner dialog: INSTFILES has no nsDialogs container, so the NSD
-  ; constructors would corrupt the interpreter's stack and leave the
-  ; page blank, and without an inner dialog there is nothing to parent
-  ; to at all.
-  ${If} $NotepadInner != 0
-    Call NotepadCreateNativeRail
-
-    ${If} $NotepadCompare == "1"
-      StrCpy $NotepadPText "$(NotepadUpgrading)"
-    ${Else}
-      StrCpy $NotepadPText "$(NotepadInstalling)"
-    ${EndIf}
-    !insertmacro NotepadTextAt 204 168 332 28 "$NotepadPText" $NotepadHFontTitle 1
-    Call NotepadCreateNativeText
-    Pop $NotepadTitle
-  ${EndIf}
+  SendMessage $0 ${WM_SETFONT} $NotepadHFontSmall 1
+  !insertmacro NotepadPosAt 0 0 560 400
+  Push $0
+  Call NotepadMoveControl
+  ShowWindow $0 ${SW_SHOW}
+  System::Call "user32::SetWindowPos(p $0, p 1, i 0, i 0, i 0, i 0, i 0x13) i ." ; HWND_BOTTOM, beneath the bar and the status
 
   ; The progress bar: unthemed, smooth, thin, accent on track.
   GetDlgItem $0 $NotepadInner 1004
@@ -1152,20 +993,9 @@ Function NotepadPageProgressShow
 
   !insertmacro NotepadProgressFooter ""
 
-  ; The framework shows this page without invalidating the whole
-  ; window: force one synchronous full repaint so the styled surface
-  ; and the moved controls paint immediately. On real Windows the
-  ; page used to keep showing the previous page's frame until an
-  ; involuntary repaint came along - the frozen screenshots the
-  ; release captures caught.
-  ; The framework shows the inner dialog after this hook returns, but a
-  ; child created while its parent was hidden carries no on-screen
-  ; region until the parent is realized: show it here and repaint
-  ; synchronously, or the native rail and title never paint at all.
-  ${If} $NotepadInner != 0
-    System::Call "user32::ShowWindow(p $NotepadInner, i 8) i ." ; SW_SHOWNA
-    System::Call "user32::RedrawWindow(p $NotepadInner, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
-  ${EndIf}
+  ; The details toggle: the log is always on, so the toggle retires.
+  GetDlgItem $0 $NotepadInner 1027
+  ShowWindow $0 ${SW_HIDE}
 FunctionEnd
 
 ; ---------------------------------------------------------------------------
@@ -1354,38 +1184,41 @@ Function un.NotepadPageProgressShow
     Call un.NotepadScale
     Pop $1
     System::Call "user32::SetWindowPos(p $NotepadInner, p 0, i 0, i 0, i r0, i r1, i 0x250) i ."
-    ${If} $NotepadDark == "1"
-      SetCtlColors $NotepadInner 0x00F1F2F6 0x001C1D24
-    ${Else}
-      SetCtlColors $NotepadInner 0x001B1C22 0x00ECEEF3
-    ${EndIf}
     System::Call "user32::SetWindowPos(p $NotepadInner, p 1, i 0, i 0, i 0, i 0, i 0x13) i ." ; HWND_BOTTOM
-    ; Realize the inner dialog before its children exist: controls
-    ; created into a visible parent gain their on-screen regions at
-    ; creation time, while children of a window shown later never do
-    ; under Wine - and the rail and title would render only by luck.
-    System::Call "user32::ShowWindow(p $NotepadInner, i 8) i ." ; SW_SHOWNA
   ${EndIf}
 
   GetDlgItem $0 $HWNDPARENT 1018
   !insertmacro NotepadPosAt 0 0 560 400
   Push $0
   Call un.NotepadMoveControl
+
+  GetDlgItem $0 $NotepadInner 1016
   ${If} $NotepadDark == "1"
-    SetCtlColors $0 0x00F1F2F6 0x001C1D24
+    SendMessage $0 0x1001 0 0x001C1D24 ; LVM_SETBKCOLOR
+    SendMessage $0 0x1002 0 0x001C1D24 ; LVM_SETTEXTBKCOLOR
+    SendMessage $0 0x1000 0 0x00A9ADBB ; LVM_SETTEXTCOLOR
   ${Else}
-    SetCtlColors $0 0x001B1C22 0x00ECEEF3
+    SendMessage $0 0x1001 0 0x00ECEEF3 ; LVM_SETBKCOLOR
+    SendMessage $0 0x1002 0 0x00ECEEF3 ; LVM_SETTEXTBKCOLOR
+    SendMessage $0 0x1000 0 0x005B5F6D ; LVM_SETTEXTCOLOR
   ${EndIf}
-  System::Call "user32::SetWindowPos(p $0, p 1, i 0, i 0, i 0, i 0, i 0x13) i ." ; HWND_BOTTOM, above the inner dialog
-
-  ${If} $NotepadInner != 0
-    Call un.NotepadCreateNativeRail
-
-    StrCpy $NotepadPText "$(NotepadUninstalling)"
-    !insertmacro NotepadTextAt 204 168 332 28 "$NotepadPText" $NotepadHFontTitle 1
-    Call un.NotepadCreateNativeText
-    Pop $NotepadTitle
-  ${EndIf}
+  SendMessage $0 ${WM_SETFONT} $NotepadHFontSmall 1
+  !insertmacro NotepadPosAt 0 0 560 400
+  Push $0
+  Call un.NotepadMoveControl
+  ; The log's single column took its width from the stock rect at page
+  ; init; resize it to the moved control so the detail lines span the
+  ; full surface.
+  Push 560
+  Call un.NotepadScale
+  Pop $1
+  System::Alloc 32
+  Pop $2
+  System::Call "*$2(i 2, i 0, i $1)" ; LVCOLUMN: LVCF_WIDTH, cx
+  SendMessage $0 0x101A 0 $2 ; LVM_SETCOLUMN
+  System::Free $2
+  ShowWindow $0 ${SW_SHOW}
+  System::Call "user32::SetWindowPos(p $0, p 1, i 0, i 0, i 0, i 0, i 0x13) i ." ; HWND_BOTTOM
 
   GetDlgItem $0 $NotepadInner 1004
   System::Call "uxtheme::SetWindowTheme(p $0, w '', w '') i ."
@@ -1413,14 +1246,8 @@ Function un.NotepadPageProgressShow
 
   !insertmacro NotepadProgressFooter "un."
 
-  ; The framework shows the inner dialog after this hook returns, but a
-  ; child created while its parent was hidden carries no on-screen
-  ; region until the parent is realized: show it here and repaint
-  ; synchronously, or the native rail and title never paint at all.
-  ${If} $NotepadInner != 0
-    System::Call "user32::ShowWindow(p $NotepadInner, i 8) i ." ; SW_SHOWNA
-    System::Call "user32::RedrawWindow(p $NotepadInner, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
-  ${EndIf}
+  GetDlgItem $0 $NotepadInner 1027
+  ShowWindow $0 ${SW_HIDE}
 FunctionEnd
 
 Function un.NotepadPageDone
