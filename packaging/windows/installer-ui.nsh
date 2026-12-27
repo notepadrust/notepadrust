@@ -535,7 +535,10 @@ _notepad_logo_ready:
     Push $0
     ${NSD_CreateCheckbox} $NotepadPX $NotepadPY $NotepadPW 12 "$NotepadPText"
     Pop $NotepadCheckbox
-    System::Call "uxtheme::SetWindowTheme(p $NotepadCheckbox, w '', w '') i ."
+    ; The checkbox keeps its system theme: stripping it (SetWindowTheme
+    ; with an empty class) left the control an empty slab on real
+    ; Windows - the release captures caught a checkbox with neither box
+    ; nor label. The palette rides on SetCtlColors alone.
     ${If} $NotepadDark == "1"
       SetCtlColors $NotepadCheckbox 0x00F1F2F6 0x001C1D24
     ${Else}
