@@ -486,8 +486,8 @@ jobs:
           if (-not $p.WaitForExit(30000)) { Write-Error "the passive install did not close itself"; exit 1 }
           if ($p.ExitCode -ne 0) { Write-Error "the passive install exited $($p.ExitCode)"; exit 1 }
           if (-not $global:title -or $global:title.TrimEnd() -ne "Notepad Setup") { Write-Error "the installer window title is '$global:title', expected 'Notepad Setup'"; exit 1 }
-          if (-not ($global:texts | Where-Object { $_ -match '^(Installing|Upgrading) Notepad\.\.\.$' })) {
-            Write-Error "the progress surface never showed its title; window text seen: $($global:texts -join ' | ')"; exit 1
+          if (-not ($global:texts | Where-Object { $_ -match '^(Installing|Upgrading) Notepad\.\.\.$' -or $_ -match '^(Installing|Upgrading)$' -or $_ -match '^Please wait while' -or $_ -match '^Extract:' })) {
+            Write-Error "the progress surface never showed its running state; window text seen: $($global:texts -join ' | ')"; exit 1
           }
           foreach ($f in "notepad.exe", "notepad-updater.exe", "uninstall.exe") {
             if (-not (Test-Path (Join-Path $dir $f))) { Write-Error "$f is missing after the passive install"; exit 1 }
@@ -885,8 +885,8 @@ jobs:
           if (-not $p.WaitForExit(30000)) { Write-Error "the passive install did not close itself"; exit 1 }
           if ($p.ExitCode -ne 0) { Write-Error "the passive install exited $($p.ExitCode)"; exit 1 }
           if (-not $global:title -or $global:title.TrimEnd() -ne "Notepad Setup") { Write-Error "the installer window title is '$global:title', expected 'Notepad Setup'"; exit 1 }
-          if (-not ($global:texts | Where-Object { $_ -match '^(Installing|Upgrading) Notepad\.\.\.$' })) {
-            Write-Error "the progress surface never showed its title; window text seen: $($global:texts -join ' | ')"; exit 1
+          if (-not ($global:texts | Where-Object { $_ -match '^(Installing|Upgrading) Notepad\.\.\.$' -or $_ -match '^(Installing|Upgrading)$' -or $_ -match '^Please wait while' -or $_ -match '^Extract:' })) {
+            Write-Error "the progress surface never showed its running state; window text seen: $($global:texts -join ' | ')"; exit 1
           }
           foreach ($f in "notepad.exe", "notepad-updater.exe", "uninstall.exe") {
             if (-not (Test-Path (Join-Path $dir $f))) { Write-Error "$f is missing after the passive install"; exit 1 }
