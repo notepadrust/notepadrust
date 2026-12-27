@@ -131,7 +131,13 @@ function Invoke-ChildClick {
     return
   }
   $parent = [NotepadVis]::GetAncestor($Button.Handle, [NotepadVis]::GA_ROOT)
-  $wp = [IntPtr]((($Button.Id -shl 16) -bor 0) -band 0xFFFFFFFF)
+  # BN_CLICKED rides the high word of WM_COMMAND's wParam; the control
+  # id sits in the low word. The shift here used to put the id in the
+  # high word, which left LOWORD=0: the outer dialog resolved it to the
+  # id-less page host and the notification died before any handler -
+  # every stage's shots showed the previous page's frame, on every
+  # runner run, while the same clicks advanced fine under real input.
+  $wp = [IntPtr]([uint32]$Button.Id)
   [void][NotepadVis]::PostMessageW($parent, $WM_COMMAND, $wp, $Button.Handle)
 }
 
