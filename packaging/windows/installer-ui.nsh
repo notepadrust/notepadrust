@@ -554,10 +554,15 @@ _notepad_logo_ready:
   FunctionEnd
 
   ; The footer divider: a 1px track-colored rule across the content
-  ; column at a fixed height. nsDialogs pages only.
+  ; column at a fixed height. nsDialogs pages only. The rule carries its
+  ; own geometry: the repositioning helper reads the shared placement
+  ; registers, and whatever the previous control left in them is where
+  ; the rule would land - the release captures caught it exactly there,
+  ; a track-colored bar laid over the confirm page's checkbox.
   Function ${PREFIX}NotepadCreateDivider
     Push $0
-    ${NSD_CreateLabel} 204 340 332 1 ""
+    !insertmacro NotepadPosAt 204 340 332 1
+    ${NSD_CreateLabel} $NotepadPX $NotepadPY $NotepadPW $NotepadPH ""
     Pop $NotepadDivider
     ${If} $NotepadDark == "1"
       SetCtlColors $NotepadDivider "" 0x0033353F
