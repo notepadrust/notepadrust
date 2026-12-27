@@ -285,6 +285,15 @@ FunctionEnd
 ; ---------------------------------------------------------------------------
 
 Section "Install" SecInstall
+  ; The page hook's paint lands while the page is still being shown;
+  ; a synchronous repaint of the inner dialog now that it is on screen
+  ; is what actually puts the styled surface, the rail, the title and
+  ; the footer on it. The erase colors are the palette everywhere, so
+  ; the repaint cannot regress to the fallback gray.
+  ${Unless} ${Silent}
+    System::Call "user32::RedrawWindow(p $NotepadInner, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
+  ${EndUnless}
+
   ; Downgrades refuse here before any file change: silent and passive
   ; runs (including the in-app updater's /UPDATE) exit with the
   ; matching error level, which an Abort inside .onInit cannot do.
@@ -367,6 +376,12 @@ SectionEnd
 ; ---------------------------------------------------------------------------
 
 Section "Uninstall"
+  ; See SecInstall: the styled surface repaints now that the page is
+  ; actually on screen.
+  ${Unless} ${Silent}
+    System::Call "user32::RedrawWindow(p $NotepadInner, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
+  ${EndUnless}
+
   ; The silent uninstall never initializes the UI, so the GUI-init
   ; callback that sets these for interactive runs never runs: the
   ; uninstall key and the all-users shortcuts live under the shell
