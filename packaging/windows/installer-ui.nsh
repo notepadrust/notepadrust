@@ -869,6 +869,12 @@ Function NotepadPageMain
   System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
   System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
+  ; The destroyed previous page leaves its last frame in the regions
+  ; the new controls have not painted yet; one synchronous repaint of
+  ; the realized page dialog right before nsDialogs::Show takes the
+  ; modal loop flushes those remnants with the styled surface.
+  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
+
   nsDialogs::Show
 FunctionEnd
 
@@ -1079,6 +1085,12 @@ Function NotepadPageFinish
   System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
   System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
+  ; The destroyed previous page leaves its last frame in the regions
+  ; the new controls have not painted yet; one synchronous repaint of
+  ; the realized page dialog right before nsDialogs::Show takes the
+  ; modal loop flushes those remnants with the styled surface.
+  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
+
   nsDialogs::Show
 FunctionEnd
 
@@ -1173,6 +1185,12 @@ Function un.NotepadPageConfirm
   ; page renders empty (the hit targets keep working, the pixels do
   ; not show).
   System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
+  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
+
+  ; The destroyed previous page leaves its last frame in the regions
+  ; the new controls have not painted yet; one synchronous repaint of
+  ; the realized page dialog right before nsDialogs::Show takes the
+  ; modal loop flushes those remnants with the styled surface.
   System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
   nsDialogs::Show
@@ -1325,6 +1343,12 @@ Function un.NotepadPageDone
   ; page renders empty (the hit targets keep working, the pixels do
   ; not show).
   System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
+  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
+
+  ; The destroyed previous page leaves its last frame in the regions
+  ; the new controls have not painted yet; one synchronous repaint of
+  ; the realized page dialog right before nsDialogs::Show takes the
+  ; modal loop flushes those remnants with the styled surface.
   System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
   nsDialogs::Show
