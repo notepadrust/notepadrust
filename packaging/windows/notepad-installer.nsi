@@ -92,46 +92,6 @@ UninstPage custom un.NotepadPageDone
   Call ${UN}NotepadLoadTheme
   Call ${UN}NotepadApplyWindowTheme
   Call ${UN}NotepadSizeWindow
-  ; The styled pages keep live controls over a painted surface: the
-  ; dialog's own background erase must never cover them. Without
-  ; WS_CLIPCHILDREN every progress update invalidated the whole
-  ; client, the background erase painted over the surface, the rail
-  ; and the footer, and only the actively-updating stock controls
-  ; ever repainted - the page visibly lost its styling mid-run.
-  System::Call "user32::GetWindowLong(p $HWNDPARENT, i -16) p .r0" ; GWL_STYLE
-  IntOp $0 $0 | 0x02000000 ; WS_CLIPCHILDREN
-  System::Call "user32::SetWindowLong(p $HWNDPARENT, i -16, p r0)"
-  System::Call "user32::SetWindowPos(p $HWNDPARENT, p 0, i 0, i 0, i 0, i 0, i 0x37) i ." ; NOMOVE|NOSIZE|NOZORDER|NOACTIVATE|FRAMECHANGED
-
-  ; The dialog-class background brush: every NSIS dialog erases its own
-  ; background with its class brush, and the default brush is a flat
-  ; gray that surfaces wherever a styled control does not repaint in
-  ; time - the INSTFILES page rendered as that gray whenever a progress
-  ; update raced the styled surface. All of the wizard's dialogs share
-  ; the class, so re-pointing it once per session colors every erase:
-  ; outer, inner and page dialogs alike. GDI handles are 32-bit values
-  ; even on 64-bit Windows, so the LONG-size export carries the brush.
-  ${If} $NotepadDark == "1"
-    System::Call "gdi32::CreateSolidBrush(i 0x001C1D24) p .r0"
-  ${Else}
-    System::Call "gdi32::CreateSolidBrush(i 0x00ECEEF3) p .r0"
-  ${EndIf}
-  !if ${NSIS_PTR_SIZE} > 4
-    System::Call "user32::SetClassLongPtrW(p $HWNDPARENT, i -10, p r0) i ." ; GCLP_HBRBACKGROUND
-  !else
-    System::Call "user32::SetClassLongW(p $HWNDPARENT, i -10, i r0) i ." ; GCLP_HBRBACKGROUND
-  !endif
-
-  ; The outer dialog's own erase: its window proc answers WM_CTLCOLORDLG
-  ; with the colors SetCtlColors registered, so registering the wizard
-  ; window itself makes every erase - the page transitions, the
-  ; progress updates, the resize - paint the surface color instead of
-  ; the fallback gray.
-  ${If} $NotepadDark == "1"
-    SetCtlColors $HWNDPARENT "" 0x001C1D24
-  ${Else}
-    SetCtlColors $HWNDPARENT "" 0x00ECEEF3
-  ${EndIf}
 !macroend
 
 Function NotepadGuiInit

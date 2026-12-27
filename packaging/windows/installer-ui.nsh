@@ -768,12 +768,6 @@ Function NotepadPageMain
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
-  ; Realize the page dialog before its children exist: controls
-  ; created into a visible parent gain their on-screen regions at
-  ; creation, and a window shown after its children were built never
-  ; paints them - the finish page rendered empty on the release
-  ; runner for exactly that reason.
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -861,19 +855,6 @@ Function NotepadPageMain
     ${NSD_OnClick} $NotepadAction NotepadActionClick
   ${EndIf}
 
-  ; The page dialog was created hidden and its children were built
-  ; while it stayed hidden: realize it here, before nsDialogs::Show
-  ; takes over, or the children never gain an on-screen region and the
-  ; page renders empty (the hit targets keep working, the pixels do
-  ; not show).
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
-
-  ; The destroyed previous page leaves its last frame in the regions
-  ; the new controls have not painted yet; one synchronous repaint of
-  ; the realized page dialog right before nsDialogs::Show takes the
-  ; modal loop flushes those remnants with the styled surface.
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
   nsDialogs::Show
 FunctionEnd
@@ -1039,12 +1020,6 @@ Function NotepadPageFinish
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
-  ; Realize the page dialog before its children exist: controls
-  ; created into a visible parent gain their on-screen regions at
-  ; creation, and a window shown after its children were built never
-  ; paints them - the finish page rendered empty on the release
-  ; runner for exactly that reason.
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -1077,19 +1052,6 @@ Function NotepadPageFinish
   Pop $NotepadAction
   ${NSD_OnClick} $NotepadAction NotepadLaunchClick
 
-  ; The page dialog was created hidden and its children were built
-  ; while it stayed hidden: realize it here, before nsDialogs::Show
-  ; takes over, or the children never gain an on-screen region and the
-  ; page renders empty (the hit targets keep working, the pixels do
-  ; not show).
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
-
-  ; The destroyed previous page leaves its last frame in the regions
-  ; the new controls have not painted yet; one synchronous repaint of
-  ; the realized page dialog right before nsDialogs::Show takes the
-  ; modal loop flushes those remnants with the styled surface.
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
   nsDialogs::Show
 FunctionEnd
@@ -1141,12 +1103,6 @@ Function un.NotepadPageConfirm
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
-  ; Realize the page dialog before its children exist: controls
-  ; created into a visible parent gain their on-screen regions at
-  ; creation, and a window shown after its children were built never
-  ; paints them - the finish page rendered empty on the release
-  ; runner for exactly that reason.
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -1179,19 +1135,6 @@ Function un.NotepadPageConfirm
   Pop $NotepadAction
   ${NSD_OnClick} $NotepadAction un.NotepadUninstallClick
 
-  ; The page dialog was created hidden and its children were built
-  ; while it stayed hidden: realize it here, before nsDialogs::Show
-  ; takes over, or the children never gain an on-screen region and the
-  ; page renders empty (the hit targets keep working, the pixels do
-  ; not show).
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
-
-  ; The destroyed previous page leaves its last frame in the regions
-  ; the new controls have not painted yet; one synchronous repaint of
-  ; the realized page dialog right before nsDialogs::Show takes the
-  ; modal loop flushes those remnants with the styled surface.
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
   nsDialogs::Show
 FunctionEnd
@@ -1308,12 +1251,6 @@ Function un.NotepadPageDone
   ${Else}
     SetCtlColors $NotepadDialog "" 0x00ECEEF3
   ${EndIf}
-  ; Realize the page dialog before its children exist: controls
-  ; created into a visible parent gain their on-screen regions at
-  ; creation, and a window shown after its children were built never
-  ; paints them - the finish page rendered empty on the release
-  ; runner for exactly that reason.
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
 
   ; The text colors of nsDialogs children carry the ink only on real
   ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
@@ -1337,19 +1274,6 @@ Function un.NotepadPageDone
   Pop $NotepadAction
   ${NSD_OnClick} $NotepadAction un.NotepadCloseClick
 
-  ; The page dialog was created hidden and its children were built
-  ; while it stayed hidden: realize it here, before nsDialogs::Show
-  ; takes over, or the children never gain an on-screen region and the
-  ; page renders empty (the hit targets keep working, the pixels do
-  ; not show).
-  System::Call "user32::ShowWindow(p $NotepadDialog, i 8) i ." ; SW_SHOWNA
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
-
-  ; The destroyed previous page leaves its last frame in the regions
-  ; the new controls have not painted yet; one synchronous repaint of
-  ; the realized page dialog right before nsDialogs::Show takes the
-  ; modal loop flushes those remnants with the styled surface.
-  System::Call "user32::RedrawWindow(p $NotepadDialog, i 0, p 0, i 0x0185) i ." ; RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW
 
   nsDialogs::Show
 FunctionEnd
