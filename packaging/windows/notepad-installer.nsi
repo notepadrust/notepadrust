@@ -81,6 +81,16 @@ Page custom NotepadPageMain NotepadPageMainLeave
 !define MUI_PAGE_CUSTOMFUNCTION_PRE NotepadPageFinishPre
 !insertmacro MUI_PAGE_FINISH
 
+; The uninstaller's finish reads its own strings: the defines are read
+; when the page function is generated, so they are re-set between the
+; two insertions.
+!undef MUI_FINISHPAGE_TITLE
+!undef MUI_FINISHPAGE_TEXT
+!define MUI_FINISHPAGE_TITLE "$(NotepadUninstalledTitle)"
+!define MUI_FINISHPAGE_TEXT "$(NotepadUninstalledBody)"
+!define MUI_UNPAGE_CUSTOMFUNCTION_PRE un.NotepadPageFinishPre
+!insertmacro MUI_UNPAGE_FINISH
+
 ; Passive runs have no finish page to click: their auto-close contract
 ; skips the page here, before its modal loop can wait for a click.
 Function NotepadPageFinishPre
@@ -94,8 +104,6 @@ FunctionEnd
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.NotepadPageProgressShow
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!define MUI_UNPAGE_CUSTOMFUNCTION_PRE un.NotepadPageFinishPre
-!insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "English"
 
