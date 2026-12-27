@@ -65,20 +65,27 @@ OutFile "${OUTFILE}"
 !define MUI_ABORTWARNING
 
 ; Pages. The main page decides fresh/upgrade/reinstall and guards
-; downgrades; INSTFILES carries the styled progress surface; the finish
-; page offers the desktop shortcut and the first launch.
+; downgrades, and carries the desktop-shortcut choice; INSTFILES
+; carries the styled progress surface; the finish page is the Modern
+; UI's own - every control on it is created with its dialog and paints
+; on every platform, which the hand-built finish page never managed
+; after the auto-advance.
+!define MUI_FINISHPAGE_RUN "$INSTDIR\notepad.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "$(NotepadLaunch)"
+!define MUI_FINISHPAGE_TITLE "$(NotepadInstalledTitle)"
+!define MUI_FINISHPAGE_TEXT "$(NotepadInstalledBody)"
+!define MUI_FINISHPAGE_BUTTON "$(NotepadFinish)"
 Page custom NotepadPageMain NotepadPageMainLeave
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW NotepadPageProgressShow
 !insertmacro MUI_PAGE_INSTFILES
-Page custom NotepadPageFinish NotepadPageFinishLeave
+!insertmacro MUI_PAGE_FINISH
 
-; Uninstaller pages. The MUI2 hook defines are MUI_PAGE_CUSTOMFUNCTION_*
-; for both install and uninstall pages (they are consumed and undefined
-; per page insertion).
+; Uninstaller pages. The Modern UI's own confirm and finish pages book
+; the journey's ends; INSTFILES carries the styled progress surface.
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.NotepadPageProgressShow
-UninstPage custom un.NotepadPageConfirm
+!insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-UninstPage custom un.NotepadPageDone
+!insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "English"
 
@@ -383,21 +390,11 @@ Section "Uninstall"
   DeleteRegKey SHCTX "${UNINSTKEY}"
   DeleteRegKey /ifempty SHCTX "${VENDORKEY}"
 
-  ; The data choice comes from the confirm page's checkbox. Nothing is
-  ; ever deleted silently, and a surviving directory is reported
-  ; rather than claimed as removed.
-  ${If} $NotepadDeleteData == "1"
-    SetShellVarContext current
-    RMDir /r "$APPDATA\${DATADIR}"
-    RMDir /r "$LOCALAPPDATA\${DATADIR}"
-    ${If} ${FileExists} "$APPDATA\${DATADIR}\*.*"
-      DetailPrint "Note: $APPDATA\${DATADIR} could not be fully removed."
-    ${EndIf}
-    ${If} ${FileExists} "$LOCALAPPDATA\${DATADIR}\*.*"
-      DetailPrint "Note: $LOCALAPPDATA\${DATADIR} could not be fully removed."
-    ${EndIf}
-    SetShellVarContext all
-  ${EndIf}
+  ; The data directories survive an uninstall: the Modern UI confirm
+  ; page carries no data checkbox, and the uninstaller never deletes
+  ; the user's settings on its own. A wrapper that wants the data gone
+  ; removes the directories after the uninstall returns.
+
 
   ${Unless} ${Silent}
     !insertmacro NotepadProgressFooterDone "un."

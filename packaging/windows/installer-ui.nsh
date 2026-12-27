@@ -67,7 +67,7 @@ Var NotepadNote            ; the non-Program-Files note STATIC handle
 Var NotepadDivider         ; the footer divider STATIC handle
 Var NotepadAction          ; the primary action BUTTON handle
 Var NotepadLink            ; the secondary action BUTTON handle
-Var NotepadCheckbox        ; a checkbox handle
+Var NotepadCheckbox        ; a checkbox handle (the main page's shortcut choice)
 
 Var NotepadPassive         ; /P: progress only, no prompts
 Var NotepadUpdate          ; /UPDATE: the in-app updater launched us
@@ -76,7 +76,6 @@ Var NotepadRelaunch        ; /R: relaunch the app after installing
 Var NotepadRelaunchArgs    ; /ARGS value forwarded to the relaunched app
 Var NotepadLaunchApp       ; the finish page's launch choice
 Var NotepadDesktopShortcut ; the finish page's desktop-shortcut choice
-Var NotepadDeleteData      ; the uninstall confirm page's data choice
 Var NotepadOldVersion      ; the installed DisplayVersion, if any
 Var NotepadCompare         ; the installed version's relation to this build
 Var NotepadInner           ; NSIS's id-less inner dialog (the instfiles host)
@@ -116,6 +115,7 @@ LangString NotepadInstalledBody ${LANG_ENGLISH} "Version ${DISPLAYVERSION} is re
 LangString NotepadDesktopShortcut ${LANG_ENGLISH} "Create a desktop shortcut"
 LangString NotepadLaunch ${LANG_ENGLISH} "Launch Notepad"
 LangString NotepadClose ${LANG_ENGLISH} "Close"
+LangString NotepadFinish ${LANG_ENGLISH} "Finish"
 LangString NotepadContinue ${LANG_ENGLISH} "Continue"
 LangString NotepadWrongArch ${LANG_ENGLISH} "This installer is for 64-bit Windows. Please download the build that matches your PC."
 LangString NotepadAppRunning ${LANG_ENGLISH} "Notepad is currently running. Click OK to close it and continue, or Cancel to stop."
@@ -123,7 +123,6 @@ LangString NotepadDowngradeSilent ${LANG_ENGLISH} "Downgrading is not supported.
 LangString NotepadFailed ${LANG_ENGLISH} "The installation failed (error code $R9). The existing installation was left untouched."
 LangString NotepadUninstallTitle ${LANG_ENGLISH} "Uninstall Notepad"
 LangString NotepadUninstallBody ${LANG_ENGLISH} "Notepad $NotepadOldVersion will be removed from this PC."
-LangString NotepadUninstallData ${LANG_ENGLISH} "Also delete settings, sessions and backups"
 LangString NotepadUninstall ${LANG_ENGLISH} "Uninstall"
 LangString NotepadCancel ${LANG_ENGLISH} "Cancel"
 LangString NotepadUninstalling ${LANG_ENGLISH} "Uninstalling Notepad..."
@@ -830,6 +829,13 @@ Function NotepadPageMain
     Pop $NotepadNote
   ${EndIf}
 
+  ; The desktop-shortcut choice lives here: the finish page is the
+  ; Modern UI's own, and this page's checkbox is the one control that
+  ; paints everywhere.
+  !insertmacro NotepadCheckboxAt 204 262 332 "$(NotepadDesktopShortcut)" 1
+  Call NotepadCreateCheckbox
+  Pop $NotepadCheckbox
+
   ; The footer: divider, Cancel, and the primary action. A downgrade
   ; leaves the primary disabled; the Leave function blocks Enter too.
   Call NotepadCreateDivider
@@ -902,6 +908,9 @@ Function NotepadPageMainLeave
     MessageBox MB_ICONSTOP "$(NotepadStatusDowngrade)"
     Abort
   ${EndIf}
+  ; The shortcut choice is read before the pages advance, so the
+  ; section's own shortcut step can act on it.
+  ${NSD_GetState} $NotepadCheckbox $NotepadDesktopShortcut
 FunctionEnd
 
 ; ---------------------------------------------------------------------------
@@ -998,64 +1007,6 @@ FunctionEnd
 ; Installer page: the finish page.
 ; ---------------------------------------------------------------------------
 
-Function NotepadPageFinish
-  ${If} ${Silent}
-    Abort
-  ${EndIf}
-  ${If} $NotepadPassive == "1"
-    Abort
-  ${EndIf}
-
-  Call NotepadHideFramework
-  Call NotepadSizeWindow
-  Call NotepadApplyWindowTheme
-
-  nsDialogs::Create 1018
-  Pop $NotepadDialog
-  !insertmacro NotepadPosAt 0 0 560 400
-  Push $NotepadDialog
-  Call NotepadMoveControl
-  ${If} $NotepadDark == "1"
-    SetCtlColors $NotepadDialog "" 0x001C1D24
-  ${Else}
-    SetCtlColors $NotepadDialog "" 0x00ECEEF3
-  ${EndIf}
-
-  ; The text colors of nsDialogs children carry the ink only on real
-  ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
-  ; registered background but not the foreground, so dark inks render
-  ; black there. The INSTFILES page's native twins hang off the inner
-  ; dialog and take both colors everywhere.
-  Call NotepadCreateRail
-
-  !insertmacro NotepadTextAt 204 60 332 32 "$(NotepadInstalledTitle)" $NotepadHFontTitle 1
-  Call NotepadCreateText
-  Pop $NotepadTitle
-
-  !insertmacro NotepadTextAt 204 100 332 24 "$(NotepadInstalledBody)" $NotepadHFontBody 2
-  Call NotepadCreateText
-  Pop $NotepadBody
-
-  !insertmacro NotepadCheckboxAt 204 150 332 "$(NotepadDesktopShortcut)" 1
-  Call NotepadCreateCheckbox
-  Pop $NotepadCheckbox
-
-  Call NotepadCreateDivider
-
-  !insertmacro NotepadButtonAt 296 352 92 36 "$(NotepadClose)"
-  Call NotepadCreateSecondaryButton
-  Pop $NotepadLink
-  ${NSD_OnClick} $NotepadLink NotepadCloseClick
-
-  !insertmacro NotepadButtonAt 396 352 140 36 "$(NotepadLaunch)"
-  Call NotepadCreateActionButton
-  Pop $NotepadAction
-  ${NSD_OnClick} $NotepadAction NotepadLaunchClick
-
-
-  nsDialogs::Show
-FunctionEnd
-
 Function NotepadLaunchClick
   StrCpy $NotepadLaunchApp 1
   SendMessage $HWNDPARENT ${WM_COMMAND} 1 0
@@ -1066,81 +1017,12 @@ Function NotepadCloseClick
   SendMessage $HWNDPARENT ${WM_COMMAND} 1 0
 FunctionEnd
 
-Function NotepadPageFinishLeave
-  ${NSD_GetState} $NotepadCheckbox $0
-  ${If} $0 == 1 ; BST_CHECKED
-    StrCpy $NotepadDesktopShortcut 1
-    CreateShortcut "$DESKTOP\Notepad.lnk" "$INSTDIR\notepad.exe"
-  ${EndIf}
-  ${If} $NotepadLaunchApp == "1"
-    ; The quotes are part of the argument: NSIS strips the parameter's
-    ; own surrounding quotes, and an unquoted Exec on a location with
-    ; spaces (Program Files) silently fails.
-    Exec '"$INSTDIR\notepad.exe"'
-  ${EndIf}
-FunctionEnd
-
 ; ---------------------------------------------------------------------------
 ; Uninstaller pages.
 ; ---------------------------------------------------------------------------
 
-Function un.NotepadPageConfirm
-  ${If} ${Silent}
-    Abort
-  ${EndIf}
 
-  Call un.NotepadHideFramework
-  Call un.NotepadSizeWindow
-  Call un.NotepadApplyWindowTheme
-
-  nsDialogs::Create 1018
-  Pop $NotepadDialog
-  !insertmacro NotepadPosAt 0 0 560 400
-  Push $NotepadDialog
-  Call un.NotepadMoveControl
-  ${If} $NotepadDark == "1"
-    SetCtlColors $NotepadDialog "" 0x001C1D24
-  ${Else}
-    SetCtlColors $NotepadDialog "" 0x00ECEEF3
-  ${EndIf}
-
-  ; The text colors of nsDialogs children carry the ink only on real
-  ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
-  ; registered background but not the foreground, so dark inks render
-  ; black there. The INSTFILES page's native twins hang off the inner
-  ; dialog and take both colors everywhere.
-  Call un.NotepadCreateRail
-
-  !insertmacro NotepadTextAt 204 60 332 32 "$(NotepadUninstallTitle)" $NotepadHFontTitle 1
-  Call un.NotepadCreateText
-  Pop $NotepadTitle
-
-  !insertmacro NotepadTextAt 204 100 332 24 "$(NotepadUninstallBody)" $NotepadHFontBody 2
-  Call un.NotepadCreateText
-  Pop $NotepadBody
-
-  !insertmacro NotepadCheckboxAt 204 150 332 "$(NotepadUninstallData)" 0
-  Call un.NotepadCreateCheckbox
-  Pop $NotepadCheckbox
-
-  Call un.NotepadCreateDivider
-
-  !insertmacro NotepadButtonAt 296 352 92 36 "$(NotepadCancel)"
-  Call un.NotepadCreateSecondaryButton
-  Pop $NotepadLink
-  ${NSD_OnClick} $NotepadLink un.NotepadCancelClick
-
-  !insertmacro NotepadButtonAt 396 352 140 36 "$(NotepadUninstall)"
-  Call un.NotepadCreateActionButton
-  Pop $NotepadAction
-  ${NSD_OnClick} $NotepadAction un.NotepadUninstallClick
-
-
-  nsDialogs::Show
-FunctionEnd
-
-Function un.NotepadUninstallClick
-  ${NSD_GetState} $NotepadCheckbox $NotepadDeleteData
+Function un.NotepadConfirmAdvance
   SendMessage $HWNDPARENT ${WM_COMMAND} 1 0
 FunctionEnd
 
@@ -1230,56 +1112,6 @@ Function un.NotepadPageProgressShow
 
   GetDlgItem $0 $NotepadInner 1027
   ShowWindow $0 ${SW_HIDE}
-FunctionEnd
-
-Function un.NotepadPageDone
-  ${If} ${Silent}
-    Abort
-  ${EndIf}
-
-  Call un.NotepadHideFramework
-  Call un.NotepadSizeWindow
-  Call un.NotepadApplyWindowTheme
-
-  nsDialogs::Create 1018
-  Pop $NotepadDialog
-  !insertmacro NotepadPosAt 0 0 560 400
-  Push $NotepadDialog
-  Call un.NotepadMoveControl
-  ${If} $NotepadDark == "1"
-    SetCtlColors $NotepadDialog "" 0x001C1D24
-  ${Else}
-    SetCtlColors $NotepadDialog "" 0x00ECEEF3
-  ${EndIf}
-
-  ; The text colors of nsDialogs children carry the ink only on real
-  ; Windows: the Wine test proxy answers WM_CTLCOLORSTATIC with the
-  ; registered background but not the foreground, so dark inks render
-  ; black there. The INSTFILES page's native twins hang off the inner
-  ; dialog and take both colors everywhere.
-  Call un.NotepadCreateRail
-
-  !insertmacro NotepadTextAt 204 60 332 32 "$(NotepadUninstalledTitle)" $NotepadHFontTitle 1
-  Call un.NotepadCreateText
-  Pop $NotepadTitle
-
-  !insertmacro NotepadTextAt 204 100 332 24 "$(NotepadUninstalledBody)" $NotepadHFontBody 2
-  Call un.NotepadCreateText
-  Pop $NotepadBody
-
-  Call un.NotepadCreateDivider
-
-  !insertmacro NotepadButtonAt 396 352 140 36 "$(NotepadClose)"
-  Call un.NotepadCreateActionButton
-  Pop $NotepadAction
-  ${NSD_OnClick} $NotepadAction un.NotepadCloseClick
-
-
-  nsDialogs::Show
-FunctionEnd
-
-Function un.NotepadCloseClick
-  SendMessage $HWNDPARENT ${WM_COMMAND} 1 0
 FunctionEnd
 
 !endif ; NOTEPAD_INSTALLER_UI_NSH
