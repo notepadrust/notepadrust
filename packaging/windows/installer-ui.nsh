@@ -533,16 +533,17 @@ _notepad_logo_ready:
   ; drives the text; the box itself draws natively.
   Function ${PREFIX}NotepadCreateCheckbox
     Push $0
-    ${NSD_CreateCheckbox} $NotepadPX $NotepadPY $NotepadPW 12 "$NotepadPText"
+    ; The standard checkbox height: a control shorter than its own box
+    ; glyph and label clips them into nothing (the release captures
+    ; caught a flat slab where the choice should have been). The theme
+    ; stays on, and the ink rides SetCtlColors' text color only - a
+    ; filled background behind a themed check is what painted the slab.
+    ${NSD_CreateCheckbox} $NotepadPX $NotepadPY $NotepadPW 17 "$NotepadPText"
     Pop $NotepadCheckbox
-    ; The checkbox keeps its system theme: stripping it (SetWindowTheme
-    ; with an empty class) left the control an empty slab on real
-    ; Windows - the release captures caught a checkbox with neither box
-    ; nor label. The palette rides on SetCtlColors alone.
     ${If} $NotepadDark == "1"
-      SetCtlColors $NotepadCheckbox 0x00F1F2F6 0x001C1D24
+      SetCtlColors $NotepadCheckbox 0x00F1F2F6 ""
     ${Else}
-      SetCtlColors $NotepadCheckbox 0x001B1C22 0x00ECEEF3
+      SetCtlColors $NotepadCheckbox 0x001B1C22 ""
     ${EndIf}
     SendMessage $NotepadCheckbox ${WM_SETFONT} $NotepadHFontSmall 1
     ${If} $NotepadPChecked == 1
