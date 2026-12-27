@@ -78,13 +78,23 @@ OutFile "${OUTFILE}"
 Page custom NotepadPageMain NotepadPageMainLeave
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW NotepadPageProgressShow
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE NotepadPageFinishPre
 !insertmacro MUI_PAGE_FINISH
+
+; Passive runs have no finish page to click: their auto-close contract
+; skips the page here, before its modal loop can wait for a click.
+Function NotepadPageFinishPre
+  ${If} $NotepadPassive == "1"
+    Abort
+  ${EndIf}
+FunctionEnd
 
 ; Uninstaller pages. The Modern UI's own confirm and finish pages book
 ; the journey's ends; INSTFILES carries the styled progress surface.
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.NotepadPageProgressShow
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!define MUI_UNPAGE_CUSTOMFUNCTION_PRE un.NotepadPageFinishPre
 !insertmacro MUI_UNPAGE_FINISH
 
 !insertmacro MUI_LANGUAGE "English"
