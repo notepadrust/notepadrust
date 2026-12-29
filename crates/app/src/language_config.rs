@@ -13,6 +13,9 @@
 //!   stack's indent rules;
 //! * **JavaScript and TypeScript** gain the template-literal backtick
 //!   pair;
+//! * the C-family newcomers (**Java, C#, Go, PHP, D, Swift, Kotlin,
+//!   Groovy**) take the C++ entry's full pairing, character literals
+//!   included;
 //! * **TOML and YAML** keep quotes but drop nothing — their `"` and `'`
 //!   delimiters both survive;
 //! * plain text keeps the stack's no-pairs default.
@@ -100,7 +103,11 @@ pub(crate) fn data_config() -> LanguageConfig {
 
 /// Installs every served language's editing configuration. Called once at
 /// startup, after the editor stack's own service initialized, so the
-/// registrations land on top of its defaults.
+/// registrations land on top of its defaults. The languages left
+/// unregistered (the hash-comment script family, the markup and data
+/// formats) edit with the stack's own default configuration, which
+/// already pairs brackets and quotes; a registration exists only where
+/// a language's syntax disagrees with that default.
 pub fn install_language_configs(cx: &mut App) {
     set_language_config("rust", rust_config(), cx);
     set_language_config("python", python_config(), cx);
@@ -109,6 +116,13 @@ pub fn install_language_configs(cx: &mut App) {
     set_language_config("typescript", script_config(), cx);
     set_language_config("toml", data_config(), cx);
     set_language_config("yaml", data_config(), cx);
+    // The C-family newcomers: everything pairs, including character
+    // literals — the same refinement the C++ entry carries.
+    for name in [
+        "java", "csharp", "go", "php", "d", "swift", "kotlin", "groovy",
+    ] {
+        set_language_config(name, c_family_config(), cx);
+    }
 }
 
 /// The openers a configuration's auto-closing pairs carry, for tests that

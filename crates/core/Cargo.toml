@@ -9,9 +9,11 @@ publish = false
 
 [dependencies]
 # First-party engines: Edit, Syntax, and EncodeDetect live in this
-# repository and resolve through path dependencies.
+# repository and resolve through path dependencies. The `extended`
+# feature compiles the first-party lexers (dockerfile, hcl, swift,
+# kotlin, groovy) into the catalogue the application serves.
 notepadrust-edit = { path = "../edit" }
-notepadrust-syntax = { path = "../syntax", features = ["edit"] }
+notepadrust-syntax = { path = "../syntax", features = ["edit", "extended"] }
 encode-detect = { path = "../encodedetect" }
 # Text tools: standard-alphabet Base64 with padding, percent (URL) encoding,
 # and the MD5/SHA family of message digests.

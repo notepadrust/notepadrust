@@ -554,82 +554,412 @@ pub struct SetLanguage {
     pub language: LanguageChoice,
 }
 
-/// The languages the application ships: one tree-sitter grammar each, its
-/// menu label, and its line-comment token. The grammars come from the
-/// `crates/app/Cargo.toml` tree-sitter features; a language appears here
-/// only when its highlighting actually works.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LanguageChoice {
-    Rust,
-    Python,
-    JavaScript,
-    TypeScript,
-    Cpp,
-    Toml,
-    Yaml,
+/// One language the Language menu offers: its display label, the
+/// highlighter name the editor stack and the first-party engine know it
+/// by, the file names and extensions that pick it, and the comment
+/// tokens the comment commands use.
+///
+/// The first-party notepadrust-syntax engine serves every language here
+/// except plain text, whose empty name leaves the editor's own
+/// unstyled rendering in place. A language appears here only when its
+/// highlighting actually works: the engine's lexer for it must carry
+/// the style metadata the theme resolves.
+pub(crate) struct LanguageDef {
+    /// The menu label.
+    pub label: &'static str,
+    /// The highlighter name; empty for plain text.
+    pub name: &'static str,
+    /// The file extensions (lowercase, no dot) that pick the language.
+    pub extensions: &'static [&'static str],
+    /// The exact file names that pick the language.
+    pub filenames: &'static [&'static str],
+    /// The file-name prefixes that pick the language (a `Dockerfile.*`
+    /// build stage file is still a Dockerfile).
+    pub filename_prefixes: &'static [&'static str],
+    /// The line-comment token, `None` when the language has none.
+    pub line_comment: Option<&'static str>,
+    /// The stream-comment token pair, `None` when the language has
+    /// none.
+    pub stream_comment: Option<(&'static str, &'static str)>,
 }
+
+/// Every language the Language menu offers, in display order.
+pub(crate) static LANGUAGES: &[LanguageDef] = &[
+    LanguageDef {
+        label: "Bash",
+        name: "bash",
+        extensions: &["sh", "bash", "zsh", "ksh"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Batch",
+        name: "batch",
+        extensions: &["bat", "cmd", "btm"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("rem"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "C / C++",
+        name: "cpp",
+        extensions: &["c", "h", "cpp", "cc", "cxx", "hpp", "hh", "hxx"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "C#",
+        name: "csharp",
+        extensions: &["cs", "csx"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "D",
+        name: "d",
+        extensions: &["d", "di"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Diff",
+        name: "diff",
+        extensions: &["diff", "patch"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: None,
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Dockerfile",
+        name: "dockerfile",
+        extensions: &["dockerfile"],
+        filenames: &["Dockerfile"],
+        filename_prefixes: &["Dockerfile."],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Erlang",
+        name: "erlang",
+        extensions: &["erl", "hrl"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("%"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "GDScript",
+        name: "gdscript",
+        extensions: &["gd"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Go",
+        name: "go",
+        extensions: &["go"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Groovy",
+        name: "groovy",
+        extensions: &["groovy", "gradle", "gvy", "gy"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "HCL",
+        name: "hcl",
+        extensions: &["tf", "tfvars", "hcl"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "HTML",
+        name: "html",
+        extensions: &["html", "htm", "xhtml"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: None,
+        stream_comment: Some(("<!--", "-->")),
+    },
+    LanguageDef {
+        label: "Ini",
+        name: "ini",
+        extensions: &["ini", "cfg", "inf", "properties"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some(";"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Java",
+        name: "java",
+        extensions: &["java"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "JavaScript",
+        name: "javascript",
+        extensions: &["js", "cjs", "mjs", "jsx"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Julia",
+        name: "julia",
+        extensions: &["jl"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: Some(("#=", "=#")),
+    },
+    LanguageDef {
+        label: "Kotlin",
+        name: "kotlin",
+        extensions: &["kt", "kts"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Lua",
+        name: "lua",
+        extensions: &["lua"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("--"),
+        stream_comment: Some(("--[[", "]]")),
+    },
+    LanguageDef {
+        label: "Makefile",
+        name: "makefile",
+        extensions: &["mk", "mak"],
+        filenames: &["Makefile", "makefile", "GNUmakefile"],
+        filename_prefixes: &["Makefile.", "makefile."],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Nim",
+        name: "nim",
+        extensions: &["nim", "nims", "nimble"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: Some(("#[", "]#")),
+    },
+    LanguageDef {
+        label: "NSIS",
+        name: "nsis",
+        extensions: &["nsi", "nsh"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some(";"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Pascal",
+        name: "pascal",
+        extensions: &["pas", "dpr", "lpr", "pp"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("{", "}")),
+    },
+    LanguageDef {
+        label: "Perl",
+        name: "perl",
+        extensions: &["pl", "pm", "plx", "pod"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "PHP",
+        name: "php",
+        extensions: &["php", "php3", "php4", "php5", "phtml", "pht"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Plain Text",
+        name: "",
+        extensions: &["txt", "text", "log"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: None,
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Python",
+        name: "python",
+        extensions: &["py", "pyw", "pyi"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Ruby",
+        name: "ruby",
+        extensions: &["rb", "rbw", "rake", "gemspec"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Rust",
+        name: "rust",
+        extensions: &["rs"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Smalltalk",
+        name: "smalltalk",
+        extensions: &["st"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("\""),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "Swift",
+        name: "swift",
+        extensions: &["swift"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "TOML",
+        name: "toml",
+        extensions: &["toml"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "TypeScript",
+        name: "typescript",
+        extensions: &["ts", "mts", "cts", "tsx"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Verilog",
+        name: "verilog",
+        extensions: &["v", "sv", "svh", "vh"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("//"),
+        stream_comment: Some(("/*", "*/")),
+    },
+    LanguageDef {
+        label: "Visual Basic",
+        name: "vb",
+        extensions: &["vb", "bas", "frm", "vba"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("'"),
+        stream_comment: None,
+    },
+    LanguageDef {
+        label: "XML",
+        name: "xml",
+        extensions: &[
+            "xml", "xsd", "xsl", "xslt", "svg", "plist", "xaml", "csproj", "config", "resx",
+        ],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: None,
+        stream_comment: Some(("<!--", "-->")),
+    },
+    LanguageDef {
+        label: "YAML",
+        name: "yaml",
+        extensions: &["yml", "yaml"],
+        filenames: &[],
+        filename_prefixes: &[],
+        line_comment: Some("#"),
+        stream_comment: None,
+    },
+];
+
+/// A pick from the Language menu: an index into [`LANGUAGES`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LanguageChoice(usize);
 
 impl LanguageChoice {
     /// Every language the Language menu offers, in display order.
-    const ALL: &'static [LanguageChoice] = &[
-        LanguageChoice::Rust,
-        LanguageChoice::Python,
-        LanguageChoice::JavaScript,
-        LanguageChoice::TypeScript,
-        LanguageChoice::Cpp,
-        LanguageChoice::Toml,
-        LanguageChoice::Yaml,
-    ];
+    pub(crate) fn all() -> impl Iterator<Item = LanguageChoice> {
+        (0..LANGUAGES.len()).map(LanguageChoice)
+    }
+
+    /// The language's definition.
+    fn def(self) -> &'static LanguageDef {
+        &LANGUAGES[self.0]
+    }
 
     /// The menu-visible name.
     fn label(self) -> &'static str {
-        match self {
-            LanguageChoice::Rust => "Rust",
-            LanguageChoice::Python => "Python",
-            LanguageChoice::JavaScript => "JavaScript",
-            LanguageChoice::TypeScript => "TypeScript",
-            LanguageChoice::Cpp => "C / C++",
-            LanguageChoice::Toml => "TOML",
-            LanguageChoice::Yaml => "YAML",
-        }
+        self.def().label
     }
 
-    /// The highlighter name the editor state understands.
+    /// The highlighter name the editor state understands; empty for
+    /// plain text, which leaves the editor's own rendering in place.
     fn highlighter(self) -> &'static str {
-        match self {
-            LanguageChoice::Rust => "rust",
-            LanguageChoice::Python => "python",
-            LanguageChoice::JavaScript => "javascript",
-            LanguageChoice::TypeScript => "typescript",
-            LanguageChoice::Cpp => "cpp",
-            LanguageChoice::Toml => "toml",
-            LanguageChoice::Yaml => "yaml",
-        }
+        self.def().name
     }
 
-    /// The line-comment token the Toggle Line Comment command inserts.
-    fn comment_token(self) -> &'static str {
-        match self {
-            LanguageChoice::Rust
-            | LanguageChoice::JavaScript
-            | LanguageChoice::TypeScript
-            | LanguageChoice::Cpp => "//",
-            LanguageChoice::Python | LanguageChoice::Toml | LanguageChoice::Yaml => "#",
-        }
+    /// The line-comment token the Toggle Line Comment command inserts,
+    /// `None` when the language has no line comment.
+    fn line_comment(self) -> Option<&'static str> {
+        self.def().line_comment
     }
 
     /// The stream-comment token pair the Stream Comment command wraps
-    /// with, the reference's getCommentStart / getCommentEnd. Languages
-    /// without stream comments answer `None`, and the command falls back
-    /// to the line comment like the reference's BlockToStreamComment path.
+    /// with, `None` when the language has none; the command falls back
+    /// to the line comment like the reference's BlockToStreamComment
+    /// path.
     fn stream_comment_tokens(self) -> Option<(&'static str, &'static str)> {
-        match self {
-            LanguageChoice::Rust
-            | LanguageChoice::JavaScript
-            | LanguageChoice::TypeScript
-            | LanguageChoice::Cpp => Some(("/*", "*/")),
-            LanguageChoice::Python | LanguageChoice::Toml | LanguageChoice::Yaml => None,
-        }
+        self.def().stream_comment
     }
 }
 
@@ -1203,16 +1533,8 @@ fn build_menus(state: &MenuBarState) -> Vec<gpui_kit::Menu> {
         Menu {
             name: "Language".into(),
             disabled: false,
-            items: LanguageChoice::ALL
-                .iter()
-                .map(|language| {
-                    MenuItem::action(
-                        language.label(),
-                        SetLanguage {
-                            language: *language,
-                        },
-                    )
-                })
+            items: LanguageChoice::all()
+                .map(|language| MenuItem::action(language.label(), SetLanguage { language }))
                 .collect(),
         },
         Menu {
@@ -10628,11 +10950,14 @@ impl AppShell {
     /// Toggles the line comment over the selection's lines (or the current
     /// line without a selection), using the document language's token.
     ///
-    /// A document without a language has no token to insert, so the
-    /// command reports that instead of guessing.
+    /// A document without a language — or whose language has no line
+    /// comment — has no token to insert, so the command reports that
+    /// instead of guessing.
     fn run_comment_toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.record_command_step(MacroCommand::ToggleLineComment, window, cx);
-        let Some(language) = self.tab().language() else {
+        let language = self.tab().language();
+        let token = language.and_then(|language| language.line_comment());
+        let Some(token) = token else {
             report_info(
                 "Toggle Line Comment",
                 "Set a language first (Language menu); the comment token depends on it.",
@@ -10641,7 +10966,6 @@ impl AppShell {
             );
             return;
         };
-        let token = language.comment_token();
         let scope = self.operation_scope(cx);
         let (from_line, to_line) = match &scope {
             Scope::Whole => {
@@ -16453,34 +16777,49 @@ fn census_for(rope: &Rope) -> LineEndingCensus {
 /// The syntax language for a path, restricted to the grammars the
 /// application ships (`crates/app/Cargo.toml` tree-sitter features).
 fn language_for_path(path: &Path) -> Option<LanguageChoice> {
+    // The file name matches first: a Dockerfile or Makefile carries no
+    // usable extension, and `Makefile.am` is still a Makefile.
+    if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+        if let Some(index) = LANGUAGES
+            .iter()
+            .position(|language| language.filenames.contains(&name))
+        {
+            return Some(LanguageChoice(index));
+        }
+        if let Some(index) = LANGUAGES.iter().position(|language| {
+            language
+                .filename_prefixes
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+        }) {
+            return Some(LanguageChoice(index));
+        }
+    }
     let extension = path
         .extension()
         .and_then(|extension| extension.to_str())
         .map(|extension| extension.to_ascii_lowercase())?;
-    Some(match extension.as_str() {
-        "rs" => LanguageChoice::Rust,
-        "py" | "pyw" | "pyi" => LanguageChoice::Python,
-        "js" | "cjs" | "mjs" | "jsx" => LanguageChoice::JavaScript,
-        "ts" | "mts" | "cts" | "tsx" => LanguageChoice::TypeScript,
-        "c" | "h" | "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => LanguageChoice::Cpp,
-        "toml" => LanguageChoice::Toml,
-        "yml" | "yaml" => LanguageChoice::Yaml,
-        _ => return None,
-    })
+    LANGUAGES
+        .iter()
+        .position(|language| language.extensions.contains(&extension.as_str()))
+        .map(LanguageChoice)
 }
 
 /// The function-list rule set for a language choice: YAML has no parser
 /// (the reference ships no YAML rule set either).
 fn function_list_language(choice: LanguageChoice) -> Option<FunctionLanguage> {
-    Some(match choice {
-        LanguageChoice::Rust => FunctionLanguage::Rust,
-        LanguageChoice::Python => FunctionLanguage::Python,
-        LanguageChoice::JavaScript => FunctionLanguage::JavaScript,
-        LanguageChoice::TypeScript => FunctionLanguage::TypeScript,
-        LanguageChoice::Cpp => FunctionLanguage::Cpp,
-        LanguageChoice::Toml => FunctionLanguage::Toml,
-        LanguageChoice::Yaml => return None,
-    })
+    // The rule sets exist for a language subset; a language without
+    // one gets no panel rows, like the reference's missing rule sets.
+    let language = match choice.def().name {
+        "rust" => FunctionLanguage::Rust,
+        "python" => FunctionLanguage::Python,
+        "javascript" => FunctionLanguage::JavaScript,
+        "typescript" => FunctionLanguage::TypeScript,
+        "cpp" => FunctionLanguage::Cpp,
+        "toml" => FunctionLanguage::Toml,
+        _ => return None,
+    };
+    Some(language)
 }
 
 /// One rendered row of the Function List panel.
@@ -16883,11 +17222,11 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::{
-        BackupOnSave, BackupPreferences, CaseKind, EngineDocument, FunctionListRow, LanguageChoice,
-        LaunchCursor, LineEnding, ParsedFunction, Rope, SwitcherTarget, TextOperation,
-        active_after_reorder, backup_file_path, build_switcher_rows, document_map_target_scroll,
-        file_is_read_only, function_list_language, function_list_rows, launch_cursor_offset,
-        parse_filter_globs, restore_caret_offset,
+        BackupOnSave, BackupPreferences, CaseKind, EngineDocument, FunctionListRow, LANGUAGES,
+        LanguageChoice, LaunchCursor, LineEnding, ParsedFunction, Rope, SwitcherTarget,
+        TextOperation, active_after_reorder, backup_file_path, build_switcher_rows,
+        document_map_target_scroll, file_is_read_only, function_list_language, function_list_rows,
+        language_for_path, launch_cursor_offset, parse_filter_globs, restore_caret_offset,
     };
 
     #[test]
@@ -18017,25 +18356,126 @@ mod tests {
 
     #[test]
     fn yaml_has_no_function_list_parser_like_the_reference() {
+        let yaml = LanguageChoice::all()
+            .find(|choice| choice.def().name == "yaml")
+            .expect("yaml is served");
         assert_eq!(
-            function_list_language(LanguageChoice::Yaml),
+            function_list_language(yaml),
             None,
             "the reference ships no YAML rule set"
         );
-        for (choice, label) in [
-            (LanguageChoice::Rust, "Rust"),
-            (LanguageChoice::Python, "Python"),
-            (LanguageChoice::JavaScript, "JavaScript"),
-            (LanguageChoice::TypeScript, "TypeScript"),
-            (LanguageChoice::Cpp, "C++"),
-            (LanguageChoice::Toml, "TOML"),
+        for (name, label) in [
+            ("rust", "Rust"),
+            ("python", "Python"),
+            ("javascript", "JavaScript"),
+            ("typescript", "TypeScript"),
+            ("cpp", "C++"),
+            ("toml", "TOML"),
         ] {
+            let choice = LanguageChoice::all()
+                .find(|choice| choice.def().name == name)
+                .unwrap_or_else(|| panic!("{name} is served"));
             assert_eq!(
                 function_list_language(choice).map(|language| language.label()),
                 Some(label),
-                "every shipped language with highlighting maps to a rule set"
+                "every language with a rule set maps to it"
             );
         }
+    }
+
+    #[test]
+    fn the_language_table_is_wellformed() {
+        let mut labels: Vec<&str> = LANGUAGES.iter().map(|language| language.label).collect();
+        let mut sorted = labels.clone();
+        sorted.sort_unstable();
+        assert_eq!(labels, sorted, "the table is in display order");
+        labels.dedup();
+        assert_eq!(labels.len(), LANGUAGES.len(), "labels are unique");
+        let mut names: Vec<&str> = LANGUAGES.iter().map(|language| language.name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), LANGUAGES.len(), "names are unique");
+        for language in LANGUAGES {
+            assert!(!language.label.is_empty(), "every language carries a label");
+            assert!(
+                language.line_comment.is_some()
+                    || language.stream_comment.is_some()
+                    || language.name.is_empty()
+                    || ["diff", "html", "xml"].contains(&language.name),
+                "{} documents why it has no comment tokens",
+                language.label
+            );
+        }
+        // Plain text is offered: the explicit way to turn highlighting
+        // off, like the reference's Language menu.
+        assert!(
+            LANGUAGES.iter().any(|language| language.name.is_empty()),
+            "the plain-text entry exists"
+        );
+    }
+
+    #[test]
+    fn every_language_the_engine_serves_appears_in_the_menu() {
+        for name in npp_core::LexLanguage::served_languages() {
+            assert!(
+                LANGUAGES.iter().any(|language| language.name == *name),
+                "the engine serves {name}, which the menu must offer"
+            );
+        }
+    }
+
+    #[test]
+    fn file_extensions_and_names_pick_their_language() {
+        for (file, label) in [
+            ("lib.rs", "Rust"),
+            ("main.py", "Python"),
+            ("app.js", "JavaScript"),
+            ("main.ts", "TypeScript"),
+            ("main.c", "C / C++"),
+            ("header.hpp", "C / C++"),
+            ("Main.java", "Java"),
+            ("Program.cs", "C#"),
+            ("main.go", "Go"),
+            ("index.html", "HTML"),
+            ("feed.xml", "XML"),
+            ("config.yaml", "YAML"),
+            ("Cargo.toml", "TOML"),
+            ("build.sh", "Bash"),
+            ("install.bat", "Batch"),
+            ("Gemfile.rb", "Ruby"),
+            ("script.pl", "Perl"),
+            ("game.lua", "Lua"),
+            ("Module.vb", "Visual Basic"),
+            ("main.pas", "Pascal"),
+            ("server.erl", "Erlang"),
+            ("app.d", "D"),
+            ("run.jl", "Julia"),
+            ("tool.nim", "Nim"),
+            ("player.gd", "GDScript"),
+            ("App.st", "Smalltalk"),
+            ("Makefile", "Makefile"),
+            ("makefile.in", "Makefile"),
+            ("Dockerfile", "Dockerfile"),
+            ("Dockerfile.dev", "Dockerfile"),
+            ("main.tf", "HCL"),
+            ("setup.nsi", "NSIS"),
+            ("app.swift", "Swift"),
+            ("main.kt", "Kotlin"),
+            ("build.gradle", "Groovy"),
+            ("notes.txt", "Plain Text"),
+            ("changes.diff", "Diff"),
+            ("top.v", "Verilog"),
+            ("setup.ini", "Ini"),
+        ] {
+            let picked = language_for_path(Path::new(file));
+            let expected = LANGUAGES
+                .iter()
+                .position(|language| language.label == label)
+                .map(LanguageChoice);
+            assert_eq!(picked, expected, "{file} must pick {label}");
+        }
+        // A file with no mapping stays language-less and plain.
+        assert_eq!(language_for_path(Path::new("image.png")), None);
     }
 
     #[test]
