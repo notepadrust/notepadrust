@@ -29,10 +29,10 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] public static extern short VkKeyScanW(char ch);
-    [DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint vk, uint type); }
+    [DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint vk, uint type);
     public struct INPUT { public uint type; public InputUnion u; }
     [StructLayout(LayoutKind.Explicit)] public struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; [FieldOffset(0)] public long pad; }
-    public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr extra; }'
+    public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr extra; } }'
 [void][Shot]::SetProcessDPIAware()
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
