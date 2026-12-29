@@ -21,7 +21,9 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint data, System.UIntPtr extra); }'
 [void][Shot]::SetProcessDPIAware()
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -56,6 +58,19 @@ function Send([string]$Keys) {
     Start-Sleep -Milliseconds 700
 }
 
+# Clicks at a client offset of the window's outer rect (the runner's real
+# desktop delivers the click, which gives the editor keyboard focus the
+# same way a user's first click does).
+function Click-At([IntPtr]$Handle, [int]$ClientX, [int]$ClientY) {
+    $r = New-Object Shot+RECT
+    [void][Shot]::GetWindowRect($Handle, [ref]$r)
+    [void][Shot]::SetCursorPos($r.L + $ClientX, $r.T + $ClientY)
+    Start-Sleep -Milliseconds 150
+    [void][Shot]::mouse_event(2, 0, 0, 0, [System.UIntPtr]::Zero)  # LEFTDOWN
+    [void][Shot]::mouse_event(4, 0, 0, 0, [System.UIntPtr]::Zero)  # LEFTUP
+    Start-Sleep -Milliseconds 500
+}
+
 Add-Type -AssemblyName System.Windows.Forms
 
 # ---- 1. fresh launch with an empty document ----
@@ -67,19 +82,21 @@ try {
     Save-WindowPng $hwnd "01-fresh-launch.png"
 
     # ---- 2. typing into the empty document ----
+    Click-At $hwnd 520 400
     Send "Hello from the visual capture."
     Send "{ENTER}"
     Send "Second line of the same document."
     Save-WindowPng $hwnd "02-typed.png"
 
     # ---- 3. the File menu ----
-    Send "%f"
+    Click-At $hwnd 24 46
     Start-Sleep -Milliseconds 900
     Save-WindowPng $hwnd "03-file-menu.png"
     Send "{ESC}"
     Start-Sleep -Milliseconds 400
 
     # ---- 4. the search interface ----
+    Click-At $hwnd 520 400
     Send "^f"
     Start-Sleep -Milliseconds 900
     Save-WindowPng $hwnd "04-find.png"
@@ -87,6 +104,7 @@ try {
     Start-Sleep -Milliseconds 400
 
     # ---- 5. frames for the GIF: type and watch the caret ----
+    Click-At $hwnd 520 400
     for ($i = 0; $i -lt 24; $i++) {
         $name = "frame-{0:d2}.png" -f $i
         if ($i -eq 6)  { Send "The GIF line." }
