@@ -23,7 +23,8 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint data, System.UIntPtr extra); }'
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint data, System.UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags); }'
 [void][Shot]::SetProcessDPIAware()
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -72,14 +73,20 @@ function Click-At([IntPtr]$Handle, [int]$ClientX, [int]$ClientY) {
 }
 
 Add-Type -AssemblyName System.Windows.Forms
-$wsh = New-Object -ComObject WScript.Shell
 
+# The foreground lock denies activation from a background script process,
+# but z-order is not locked: pinning the window topmost puts it above the
+# runner's console, so the desktop's clicks and keys land on the editor.
 function Activate-Process($Process) {
-    for ($i = 0; $i -lt 30; $i++) {
-        if ($wsh.AppActivate($Process.Id)) { break }
-        Start-Sleep -Milliseconds 200
+    for ($i = 0; $i -lt 30 -and -not $Process.MainWindowHandle; $i++) {
+        Start-Sleep -Milliseconds 100; $Process.Refresh()
     }
-    if (-not $wsh.AppActivate($Process.Id)) { throw "could not activate the application's window" }
+    if (-not $Process.MainWindowHandle) { throw "no main window to pin" }
+    $HWND_TOPMOST = [IntPtr](-1)
+    $SWP_NOMOVE = 0x2; $SWP_NOSIZE = 0x1; $SWP_SHOWWINDOW = 0x40
+    if (-not [Shot]::SetWindowPos($Process.MainWindowHandle, $HWND_TOPMOST, 0, 0, 0, 0, $SWP_NOMOVE -bor $SWP_NOSIZE -bor $SWP_SHOWWINDOW)) {
+        throw "SetWindowPos(topmost) failed"
+    }
     Start-Sleep -Milliseconds 400
 }
 
