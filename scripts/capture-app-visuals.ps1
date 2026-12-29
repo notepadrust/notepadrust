@@ -24,7 +24,9 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint data, System.UIntPtr extra);
-    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags); }'
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l); }'
 [void][Shot]::SetProcessDPIAware()
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -62,6 +64,22 @@ function Send([string]$Keys) {
 # Clicks at a client offset of the window's outer rect (the runner's real
 # desktop delivers the click, which gives the editor keyboard focus the
 # same way a user's first click does).
+# Types text by posting WM_CHAR straight to the window procedure: the
+    # message needs no keyboard focus, and the editor's IME path consumes
+    # it exactly like typed input.
+function Type-Text([IntPtr]$Handle, [string]$Text) {
+    foreach ($ch in $Text.ToCharArray()) {
+        [void][Shot]::PostMessage($Handle, 0x102, [IntPtr]$ch, [IntPtr]::Zero)  # WM_CHAR
+        Start-Sleep -Milliseconds 25
+    }
+    Start-Sleep -Milliseconds 500
+}
+
+function Press-Enter([IntPtr]$Handle) {
+    [void][Shot]::PostMessage($Handle, 0x102, [IntPtr]13, [IntPtr]::Zero)  # WM_CHAR CR
+    Start-Sleep -Milliseconds 400
+}
+
 function Click-At([IntPtr]$Handle, [int]$ClientX, [int]$ClientY) {
     $r = New-Object Shot+RECT
     [void][Shot]::GetWindowRect($Handle, [ref]$r)
@@ -99,9 +117,11 @@ try {
 
     # ---- 2. typing into the empty document ----
     Click-At $hwnd 520 400
-    Send "Hello from the visual capture."
-    Send "{ENTER}"
-    Send "Second line of the same document."
+    Write-Host ("foreground after click: {0}" -f ([Shot]::GetForegroundWindow()))
+    Write-Host ("our window:             {0}" -f $hwnd)
+    Type-Text $hwnd "Hello from the visual capture."
+    Press-Enter $hwnd
+    Type-Text $hwnd "Second line of the same document."
     Save-WindowPng $hwnd "02-typed.png"
 
     # ---- 3. the File menu ----
@@ -123,9 +143,8 @@ try {
     Click-At $hwnd 520 400
     for ($i = 0; $i -lt 24; $i++) {
         $name = "frame-{0:d2}.png" -f $i
-        if ($i -eq 6)  { Send "The GIF line." }
-        if ($i -eq 14) { Send "{ENTER}" }
-        if ($i -eq 18) { Send "^{END}" }
+        if ($i -eq 6)  { Type-Text $hwnd "The GIF line." }
+        if ($i -eq 14) { Press-Enter $hwnd }
         Save-WindowPng $hwnd $name
         Start-Sleep -Milliseconds 180
     }
