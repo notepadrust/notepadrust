@@ -18387,7 +18387,9 @@ mod tests {
     fn the_language_table_is_wellformed() {
         let mut labels: Vec<&str> = LANGUAGES.iter().map(|language| language.label).collect();
         let mut sorted = labels.clone();
-        sorted.sort_unstable();
+        // The display order is the case-insensitive alphabet a reader
+        // expects (Nim before NSIS, Perl before PHP).
+        sorted.sort_by_key(|label| label.to_lowercase());
         assert_eq!(labels, sorted, "the table is in display order");
         labels.dedup();
         assert_eq!(labels.len(), LANGUAGES.len(), "labels are unique");
