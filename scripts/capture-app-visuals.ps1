@@ -77,7 +77,7 @@ function Send([string]$Keys) {
 $INPUT_SIZE = [System.Runtime.InteropServices.Marshal]::SizeOf([type][Shot+INPUT])
 $KEYUP = 0x2; $SCAN = 0x8
 
-function Send-Key([ushort]$vk, [ushort]$scan, [bool]$up) {
+function Send-Key([uint16]$vk, [uint16]$scan, [bool]$up) {
     $inp = New-Object Shot+INPUT
     $inp.type = 1  # INPUT_KEYBOARD
     $inp.u.ki.wVk = $vk
@@ -92,9 +92,9 @@ function Send-Key([ushort]$vk, [ushort]$scan, [bool]$up) {
 function Type-Text([IntPtr]$Handle, [string]$Text) {
     foreach ($ch in $Text.ToCharArray()) {
         $scanned = [Shot]::VkKeyScanW($ch)
-        $vk = [ushort]($scanned -band 0xFF)
+        $vk = [uint16]($scanned -band 0xFF)
         $shift = ($scanned -shr 8) -band 1
-        $scan = [ushort][Shot]::MapVirtualKeyW($vk, 0)  # MAPVK_VK_TO_VSC
+        $scan = [uint16][Shot]::MapVirtualKeyW($vk, 0)  # MAPVK_VK_TO_VSC
         if ($shift) { Send-Key 0xA0 0x2A $false }
         Send-Key $vk $scan $false
         Send-Key $vk $scan $true
@@ -110,7 +110,7 @@ function Press-Enter([IntPtr]$Handle) {
     Start-Sleep -Milliseconds 400
 }
 
-function Send-Chord([ushort]$vk, [ushort]$scan) {
+function Send-Chord([uint16]$vk, [uint16]$scan) {
     Send-Key 0x11 0x1D $false  # Ctrl down
     Send-Key $vk $scan $false
     Send-Key $vk $scan $true
