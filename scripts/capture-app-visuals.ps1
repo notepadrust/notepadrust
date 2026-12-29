@@ -72,13 +72,22 @@ function Click-At([IntPtr]$Handle, [int]$ClientX, [int]$ClientY) {
 }
 
 Add-Type -AssemblyName System.Windows.Forms
+$wsh = New-Object -ComObject WScript.Shell
+
+function Activate-Process($Process) {
+    for ($i = 0; $i -lt 30; $i++) {
+        if ($wsh.AppActivate($Process.Id)) { break }
+        Start-Sleep -Milliseconds 200
+    }
+    if (-not $wsh.AppActivate($Process.Id)) { throw "could not activate the application's window" }
+    Start-Sleep -Milliseconds 400
+}
 
 # ---- 1. fresh launch with an empty document ----
 $p = Start-Process -FilePath $ExePath -PassThru
 try {
     $hwnd = Wait-MainWindow $p
-    [void][Shot]::SetForegroundWindow($hwnd)
-    Start-Sleep -Milliseconds 500
+    Activate-Process $p
     Save-WindowPng $hwnd "01-fresh-launch.png"
 
     # ---- 2. typing into the empty document ----
@@ -124,7 +133,7 @@ Set-Content -Path $doc -Value "The quick brown fox jumps over the lazy dog.`r`nO
 $p2 = Start-Process -FilePath $ExePath -ArgumentList "`"$doc`"" -PassThru
 try {
     $hwnd2 = Wait-MainWindow $p2
-    [void][Shot]::SetForegroundWindow($hwnd2)
+    Activate-Process $p2
     Save-WindowPng $hwnd2 "06-opened-from-command-line.png"
 } finally {
     if (-not $p2.HasExited) { Stop-Process -Id $p2.Id -Force }
