@@ -93,14 +93,20 @@ try {
 
     # ---- 3. File > Open...: the platform's own open dialog ----
     Click-At $hwnd 33 104   # the Open... row of the opened menu
-    Start-Sleep -Milliseconds 2500 # the dialog materializes
-    Save-WindowPng $hwnd "03-native-open-dialog.png"
+    Start-Sleep -Milliseconds 2500 # the dialog materializes in front
+    $dlg = [Shot]::GetForegroundWindow()
+    if ($dlg -eq $hwnd -or $dlg -eq [IntPtr]::Zero) { throw "the open dialog did not take the foreground" }
+    Save-WindowPng $dlg "03-native-open-dialog.png"
 
     # ---- 4. close the dialog with its Cancel button, back to the editor ----
-    Click-At $hwnd 690 455  # the dialog's Cancel button
+    $dr = New-Object Shot+RECT
+    [void][Shot]::GetWindowRect($dlg, [ref]$dr)
+    [void][Shot]::SetCursorPos($dr.R - 40, $dr.B - 20)
+    Start-Sleep -Milliseconds 150
+    [void][Shot]::mouse_event(2, 0, 0, 0, [System.UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
+    [void][Shot]::mouse_event(4, 0, 0, 0, [System.UIntPtr]::Zero)
     Start-Sleep -Milliseconds 900
-    Click-At $hwnd 24 46    # close the File menu if the dialog's close left it open
-    Start-Sleep -Milliseconds 600
     Save-WindowPng $hwnd "04-back-to-editor.png"
 
     # ---- 5. the Edit menu ----
