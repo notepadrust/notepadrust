@@ -94,8 +94,8 @@ use npp_settings::{
 
 use crate::char_panel;
 use crate::clipboard_history::ClipboardHistory;
-pub use crate::single_instance::ForwardedFiles;
 use crate::plugin_bridge::PluginBridge;
+pub use crate::single_instance::ForwardedFiles;
 use crate::update::{self, UpdateHost, indicator_accented, indicator_label, whats_new_due};
 use crate::watch::{
     DirWatchEvent, DirWatchRegistry, FileStamp, FileWatchEvent, SharedDirWatchRegistry,
@@ -12584,8 +12584,7 @@ impl AppShell {
     fn start_native_save(&mut self, kind: NativeSave, window: &mut Window, cx: &mut Context<Self>) {
         let directory = self.save_dialog_directory();
         let suggested = self.save_dialog_suggested_name(kind);
-        let receiver =
-            cx.prompt_for_new_path(&directory, suggested.as_deref());
+        let receiver = cx.prompt_for_new_path(&directory, suggested.as_deref());
         cx.spawn_in(window, async move |this, cx| {
             let chosen = receiver.await.ok().and_then(|result| result.ok()).flatten();
             this.update_in(cx, |shell, window, cx| {
