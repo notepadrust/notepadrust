@@ -287,7 +287,7 @@ jobs:
         shell: powershell
         run: |
           $pngs = Get-ChildItem visuals -Filter *.png
-          if ($pngs.Count -lt 20) { throw "expected at least 20 captures, got $($pngs.Count)" }
+          if ($pngs.Count -lt 26) { throw "expected at least 26 captures, got $($pngs.Count)" }
           Add-Type -AssemblyName System.Drawing
           $blank = 0
           foreach ($png in $pngs) {
@@ -335,8 +335,11 @@ jobs:
           stamp=$(date -u +%Y%m%d-%H%M%S)
           release_tag="${tag}-${stamp}"
           title="Application visuals (${stamp})"
-          gh release create "$release_tag" visuals/01-fresh-launch.png visuals/02-typed.png \
-            visuals/03-file-menu.png visuals/04-find.png visuals/06-opened-from-command-line.png \
+          gh release create "$release_tag" visuals/01-fresh-launch.png visuals/02-file-menu.png \
+            visuals/03-native-open-dialog.png visuals/04-back-to-editor.png \
+            visuals/05-edit-menu.png visuals/06-search-menu.png visuals/07-view-menu.png \
+            visuals/08-encoding-menu.png visuals/09-language-menu.png \
+            visuals/10-opened-from-command-line.png visuals/11-git-menu.png \
             visuals/notepad-demo.gif \
             --title "$title" --notes "Captured on a Windows runner at commit ${GITHUB_SHA::7}." \
             --latest=false --prerelease
