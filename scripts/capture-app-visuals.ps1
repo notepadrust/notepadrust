@@ -76,9 +76,11 @@ function Send([string]$Keys) {
 $WM_KEYDOWN = 0x100; $WM_KEYUP = 0x101
 
 function Post-Key([IntPtr]$Handle, [uint16]$vk, [uint16]$scan, [bool]$up) {
-    $lparam = [IntPtr](1 -bor ([uint32]$scan -shl 16) -bor ($up ? 0xC0000000 : 0))
-    $msg = $up ? $WM_KEYUP : $WM_KEYDOWN
-    [void][Shot]::PostMessage($Handle, $msg, [IntPtr]$vk, $lparam)
+    $flags = [uint32]1 -bor ([uint32]$scan -shl 16)
+    if ($up) { $flags = $flags -bor 0xC0000000 }
+    $msg = $WM_KEYDOWN
+    if ($up) { $msg = $WM_KEYUP }
+    [void][Shot]::PostMessage($Handle, $msg, [IntPtr]$vk, [IntPtr]$flags)
     Start-Sleep -Milliseconds 15
 }
 
