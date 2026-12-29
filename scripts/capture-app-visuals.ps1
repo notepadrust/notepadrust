@@ -26,7 +26,13 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
     [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint data, System.UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l); }'
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] public static extern short VkKeyScanW(char ch);
+    [DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint vk, uint type); }
+    public struct INPUT { public uint type; public InputUnion u; }
+    [StructLayout(LayoutKind.Explicit)] public struct InputUnion { [FieldOffset(0)] public KEYBDINPUT ki; [FieldOffset(0)] public long pad; }
+    public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr extra; }'
 [void][Shot]::SetProcessDPIAware()
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -64,18 +70,52 @@ function Send([string]$Keys) {
 # Clicks at a client offset of the window's outer rect (the runner's real
 # desktop delivers the click, which gives the editor keyboard focus the
 # same way a user's first click does).
-# Types through the real input stream. The WM_CHAR experiment showed the
-# window procedure drops a bare WM_CHAR that did not follow one of its own
-# WM_KEYDOWNs, so the characters must ride the session's input queue - and
-# with the window pinned topmost and clicked, that queue is ours.
+# Types through SendInput with real scan codes. The framework resolves
+# every keystroke from the event's scan code (a synthesized event without
+# one produces no keystroke at all, which is why SendKeys typed nothing),
+# so each character goes down as its scancode-carrying key pair.
+$INPUT_SIZE = [System.Runtime.InteropServices.Marshal]::SizeOf([type][Shot+INPUT])
+$KEYUP = 0x2; $SCAN = 0x8
+
+function Send-Key([ushort]$vk, [ushort]$scan, [bool]$up) {
+    $inp = New-Object Shot+INPUT
+    $inp.type = 1  # INPUT_KEYBOARD
+    $inp.u.ki.wVk = $vk
+    $inp.u.ki.wScan = $scan
+    $flags = $SCAN
+    if ($up) { $flags = $flags -bor $KEYUP }
+    $inp.u.ki.dwFlags = $flags
+    $inputs = [Shot+INPUT[]]@($inp)
+    [void][Shot]::SendInput(1, $inputs, $INPUT_SIZE)
+}
+
 function Type-Text([IntPtr]$Handle, [string]$Text) {
-    [System.Windows.Forms.SendKeys]::SendWait($Text)
-    Start-Sleep -Milliseconds 500
+    foreach ($ch in $Text.ToCharArray()) {
+        $scanned = [Shot]::VkKeyScanW($ch)
+        $vk = [ushort]($scanned -band 0xFF)
+        $shift = ($scanned -shr 8) -band 1
+        $scan = [ushort][Shot]::MapVirtualKeyW($vk, 0)  # MAPVK_VK_TO_VSC
+        if ($shift) { Send-Key 0xA0 0x2A $false }
+        Send-Key $vk $scan $false
+        Send-Key $vk $scan $true
+        if ($shift) { Send-Key 0xA0 0x2A $true }
+        Start-Sleep -Milliseconds 20
+    }
+    Start-Sleep -Milliseconds 400
 }
 
 function Press-Enter([IntPtr]$Handle) {
-    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+    Send-Key 0x0D 0x1C $false
+    Send-Key 0x0D 0x1C $true
     Start-Sleep -Milliseconds 400
+}
+
+function Send-Chord([ushort]$vk, [ushort]$scan) {
+    Send-Key 0x11 0x1D $false  # Ctrl down
+    Send-Key $vk $scan $false
+    Send-Key $vk $scan $true
+    Send-Key 0x11 0x1D $true   # Ctrl up
+    Start-Sleep -Milliseconds 500
 }
 
 function Click-At([IntPtr]$Handle, [int]$ClientX, [int]$ClientY) {
@@ -126,15 +166,17 @@ try {
     Click-At $hwnd 24 46
     Start-Sleep -Milliseconds 900
     Save-WindowPng $hwnd "03-file-menu.png"
-    Send "{ESC}"
+    Send-Key 0x1B 0x01 $false
+    Send-Key 0x1B 0x01 $true
     Start-Sleep -Milliseconds 400
 
     # ---- 4. the search interface ----
     Click-At $hwnd 520 400
-    Send "^f"
+    Send-Chord 0x46 0x21  # Ctrl+F
     Start-Sleep -Milliseconds 900
     Save-WindowPng $hwnd "04-find.png"
-    Send "{ESC}"
+    Send-Key 0x1B 0x01 $false
+    Send-Key 0x1B 0x01 $true
     Start-Sleep -Milliseconds 400
 
     # ---- 5. frames for the GIF: type and watch the caret ----
