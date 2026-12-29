@@ -161,6 +161,10 @@ Function .onInit
   StrCpy $NotepadRelaunchArgs ""
   StrCpy $NotepadLaunchApp 0
   StrCpy $NotepadDesktopShortcut 0
+  ; Passive and silent runs take the Open With registration (the main
+  ; page's checkbox default); an interactive run overwrites this from the
+  ; checkbox, and /NS declines it with the shortcuts.
+  StrCpy $NotepadOpenWith 1
   StrCpy $NotepadNote 0
 
   ClearErrors
@@ -347,6 +351,14 @@ Section "Install" SecInstall
     CreateShortcut "$DESKTOP\Notepad.lnk" "$INSTDIR\notepad.exe"
   ${EndIf}
 
+  ; The Open With registration, when the reader (or a passive run)
+  ; opted in and /NS declined nothing: only additions to the Open With
+  ; lists, never a default association.
+  ${If} $NotepadOpenWith == "1"
+  ${AndIf} $NotepadNoShortcuts == "0"
+    !insertmacro NotepadOpenWithAdd
+  ${EndIf}
+
   ; The section re-asserts the styled footer: NSIS re-labeled the
   ; forward control and disabled Cancel while the work ran.
   ${Unless} ${Silent}
@@ -407,6 +419,11 @@ Section "Uninstall"
 
   DeleteRegKey SHCTX "${UNINSTKEY}"
   DeleteRegKey /ifempty SHCTX "${VENDORKEY}"
+
+  ; The Open With entries this installation may have written: our own
+  ; ProgID, the Applications tree entry, and every extension's Open With
+  ; value. Removing unwritten values and keys is harmless.
+  !insertmacro NotepadOpenWithRemove
 
   ; The data directories survive an uninstall: the Modern UI confirm
   ; page carries no data checkbox, and the uninstaller never deletes

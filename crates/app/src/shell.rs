@@ -1,10 +1,13 @@
-//! The application shell: title bar, menu bar, editor area, status bar, and
-//! the in-application path prompt.
+//! The application shell: title bar, menu bar, editor area, status bar,
+//! the in-application prompts, and the native file dialogs.
 //!
-//! gpui 0.3 exposes no native open/save file dialogs, so File → Open and
-//! File → Save As present a small in-window path prompt instead. The prompt
-//! accepts an absolute or relative path and reports filesystem errors
-//! through a dialog.
+//! File → Open, Save As, Save a Copy As, Rename, the session commands, the
+//! settings import/export, and Folder as Workspace present the platform's
+//! own file dialogs (gpui's prompt_for_paths / prompt_for_new_path), like
+//! every native Windows editor. Operations with no native counterpart —
+//! go-to-line, find, counters — keep the in-window prompt, which accepts
+//! absolute or relative paths and reports filesystem errors through a
+//! dialog.
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -91,6 +94,7 @@ use npp_settings::{
 
 use crate::char_panel;
 use crate::clipboard_history::ClipboardHistory;
+pub use crate::single_instance::ForwardedFiles;
 use crate::plugin_bridge::PluginBridge;
 use crate::update::{self, UpdateHost, indicator_accented, indicator_label, whats_new_due};
 use crate::watch::{
@@ -2700,6 +2704,11 @@ pub struct Startup {
     pub documents: Vec<StartupDocument>,
     /// The `-n`/`-c`/`-p` caret placement, if any.
     pub cursor: Option<LaunchCursor>,
+    /// This instance owns the single-instance listener: the receiver
+    /// yields the file arguments every later launch forwards, one set per
+    /// connection. `None` when the launch ran with `-multi` or the
+    /// listener could not be taken.
+    pub forwarded: Option<Receiver<ForwardedFiles>>,
 }
 
 /// What a document switcher row opens: an already-open tab, or a recent
@@ -3302,15 +3311,41 @@ enum PlaybackPlan {
     UntilEndOfFile,
 }
 
-/// Which operation the path prompt is performing.
+/// The save-style operations the platform's own save dialog drives, in
+/// place of the in-window path prompt the reference's dialogs replaced.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum DialogKind {
-    Open,
+enum NativeSave {
+    /// Save the active tab's buffer to a new path and switch to it.
     SaveAs,
     /// Write the current buffer to a copy without switching to it.
     SaveCopyAs,
     /// Save to a new path and remove the old file.
     Rename,
+    /// Write the open files to a named session file.
+    SaveSession,
+    /// Write the current settings to a chosen file.
+    ExportSettings,
+}
+
+/// The single-file operations the platform's own open dialog drives.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OpenOne {
+    /// Open every file a named session file lists.
+    LoadSession,
+    /// Adopt a chosen file's settings.
+    ImportSettings,
+}
+
+/// Which operation the path prompt is performing.
+///
+/// The file-opening and file-writing operations (Open, Save As, Save a
+/// Copy As, Rename, sessions, settings import/export, Folder as
+/// Workspace) are not here: they present the platform's own file dialogs
+/// through gpui's prompt_for_paths / prompt_for_new_path, like every
+/// native Windows editor. The kinds below are the operations with no
+/// native counterpart, which keep the in-window prompt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DialogKind {
     /// Jump the cursor to a 1-based line number.
     GoToLine,
     /// Split the selection's lines at a fixed character count.
@@ -3341,21 +3376,10 @@ enum DialogKind {
     Run,
     /// Name and save the command the Run prompt currently holds.
     SaveRunCommand,
-    /// Write the open files to a named session file.
-    SaveSession,
-    /// Open every file a named session file lists.
-    LoadSession,
-    /// Add a folder as a workspace root in the Folder as Workspace panel.
-    OpenWorkspaceRoot,
     /// The Edit → Character Panel insertion grid.
     CharacterPanel,
     /// The Edit → Clipboard History paste ring.
     ClipboardHistory,
-    /// Write the current settings to a chosen file, the Settings menu's
-    /// export.
-    ExportSettings,
-    /// Adopt a chosen file's settings, the Settings menu's import.
-    ImportSettings,
     /// The Help menu's About box.
     About,
     /// The Settings menu's Shortcut Mapper list.
@@ -3377,10 +3401,6 @@ enum DialogKind {
 impl DialogKind {
     fn title(&self) -> &'static str {
         match self {
-            DialogKind::Open => "Open file",
-            DialogKind::SaveAs => "Save as",
-            DialogKind::SaveCopyAs => "Save a copy as",
-            DialogKind::Rename => "Rename",
             DialogKind::GoToLine => "Go to line",
             DialogKind::SplitLines => "Split lines",
             DialogKind::CountAll => "Count All",
@@ -3395,13 +3415,8 @@ impl DialogKind {
             DialogKind::SaveMacroDialog => "Save Currently Recorded Macro",
             DialogKind::Run => "Run",
             DialogKind::SaveRunCommand => "Save Command",
-            DialogKind::SaveSession => "Save Session",
-            DialogKind::LoadSession => "Load Session",
-            DialogKind::ExportSettings => "Export Settings",
-            DialogKind::ImportSettings => "Import Settings",
             DialogKind::About => "About Notepad",
             DialogKind::ShortcutMapper => "Shortcut Mapper",
-            DialogKind::OpenWorkspaceRoot => "Open Folder as Workspace",
             DialogKind::CharacterPanel => "Character Panel",
             DialogKind::ClipboardHistory => "Clipboard History",
             DialogKind::ThemeGallery => "Theme Gallery",
@@ -3414,10 +3429,6 @@ impl DialogKind {
 
     fn confirm_label(&self) -> &'static str {
         match self {
-            DialogKind::Open => "Open",
-            DialogKind::SaveAs => "Save",
-            DialogKind::SaveCopyAs => "Save",
-            DialogKind::Rename => "Rename",
             DialogKind::GoToLine => "Go",
             DialogKind::SplitLines => "Split",
             DialogKind::CountAll => "Count",
@@ -3432,13 +3443,8 @@ impl DialogKind {
             DialogKind::SaveMacroDialog => "Save",
             DialogKind::Run => "Run",
             DialogKind::SaveRunCommand => "Save",
-            DialogKind::SaveSession => "Save",
-            DialogKind::LoadSession => "Load",
-            DialogKind::OpenWorkspaceRoot => "Open",
             DialogKind::CharacterPanel => "Close",
             DialogKind::ClipboardHistory => "Close",
-            DialogKind::ExportSettings => "Export",
-            DialogKind::ImportSettings => "Import",
             DialogKind::About => "Close",
             DialogKind::ShortcutMapper => "Close",
             DialogKind::ThemeGallery => "Close",
@@ -3698,6 +3704,9 @@ pub struct AppShell {
     /// The Save Command dialog's name field.
     run_command_name_input: Entity<InputState>,
     dialog: Option<DialogKind>,
+    /// The single-instance listener's receiver, taken once in `new` to
+    /// spawn the poll task; `None` afterwards and on `-multi` launches.
+    startup_forwarded: Option<Receiver<ForwardedFiles>>,
     preferences: Preferences,
     /// Whether Post-it mode hides every piece of chrome except the editor,
     /// the reference's F12 surface. The panel and tab state survive the
@@ -3804,6 +3813,7 @@ impl AppShell {
         cx: &mut Context<Self>,
     ) -> Self {
         let documents = startup.documents;
+        let startup_forwarded = startup.forwarded;
         let mut tabs = Vec::with_capacity(documents.len());
         for document in &documents {
             tabs.push(Self::build_tab(document, &preferences, window, cx));
@@ -3959,6 +3969,7 @@ impl AppShell {
             run_command_input,
             run_command_name_input,
             dialog: None,
+            startup_forwarded,
             preferences,
             post_it: false,
             session,
@@ -4199,6 +4210,33 @@ impl AppShell {
                 })
                 .detach();
             }
+        }
+
+        // The single-instance listener: every set of file arguments a later
+        // launch forwarded opens here, in its own tabs, and the window
+        // comes to the foreground — including the "no files, just focus"
+        // case. `-multi` launches never reach this loop.
+        if let Some(receiver) = shell.startup_forwarded.take() {
+            cx.spawn_in(window, async move |this, cx| {
+                loop {
+                    while let Ok(files) = receiver.try_recv() {
+                        this.update_in(cx, |shell, window, cx| {
+                            for path in files.paths {
+                                shell.open_path(path, window, cx);
+                            }
+                            // The forwarded launch's window comes to the
+                            // foreground, whether files landed or the
+                            // launch only asked for focus.
+                            window.activate_window();
+                        })
+                        .ok();
+                    }
+                    cx.background_executor()
+                        .timer(Duration::from_millis(150))
+                        .await;
+                }
+            })
+            .detach();
         }
 
         // The command line's -n/-c/-p cursor lands on the last opened
@@ -5121,14 +5159,30 @@ impl AppShell {
         self.sync_watch_registry();
     }
 
-    /// Opens the Open Folder as Workspace prompt with the field cleared,
-    /// like the reference's folder picker starts from a blank selection.
+    /// Opens the platform's own folder picker for a new workspace root,
+    /// like the reference's folder picker.
     fn open_workspace_root_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.path_input.update(cx, |state, cx| {
-            state.set_value(String::new(), window, cx);
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
         });
-        self.dialog = Some(DialogKind::OpenWorkspaceRoot);
-        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let chosen = receiver
+                .await
+                .ok()
+                .and_then(|result| result.ok())
+                .flatten()
+                .and_then(|paths| paths.into_iter().next());
+            this.update_in(cx, |shell, window, cx| {
+                if let Some(path) = chosen {
+                    shell.add_workspace_root(path, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Adds one workspace root the way the reference's `addRootFolder`
@@ -8464,14 +8518,30 @@ impl AppShell {
         ))
     }
 
-    /// Asks for a path with the in-window prompt and opens it when the user
-    /// confirms.
-    fn open_via_dialog(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    /// Asks the platform for one or more files and opens each in its own
+    /// tab when the reader confirms.
+    fn open_via_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Opening no longer discards anything: the file lands in a new tab
         // (or replaces only a pristine untitled one), so there is nothing
-        // to confirm before the prompt.
-        self.dialog = Some(DialogKind::Open);
-        cx.notify();
+        // to confirm before the dialog.
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let chosen = receiver.await.ok().and_then(|result| result.ok()).flatten();
+            this.update_in(cx, |shell, window, cx| {
+                if let Some(paths) = chosen {
+                    for path in paths {
+                        shell.open_path(path, window, cx);
+                    }
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Opens the hash Generate prompt for `tool` with the field cleared and
@@ -8550,20 +8620,19 @@ impl AppShell {
 
     /// Saves the active document to its known path.
     ///
-    /// Untitled documents fall back to the Save As prompt.
+    /// Untitled documents fall back to the Save As dialog.
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.opened().map(|document| document.path.clone()) else {
-            self.start_dialog(DialogKind::SaveAs, window, cx);
+            self.start_native_save(NativeSave::SaveAs, window, cx);
             return;
         };
         let index = self.active;
         self.write_tab_document(index, &path, EndOfLinePolicy::Preserve, window, cx);
     }
 
-    /// Opens the Save As prompt.
-    fn save_as(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        self.dialog = Some(DialogKind::SaveAs);
-        cx.notify();
+    /// Opens the platform's Save As dialog.
+    fn save_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_native_save(NativeSave::SaveAs, window, cx);
     }
 
     /// Closes the active tab, asking about unsaved changes first like the
@@ -8574,10 +8643,9 @@ impl AppShell {
         self.close_tab(active, window, cx);
     }
 
-    /// Opens the Save a Copy As prompt.
-    fn save_copy_as(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        self.dialog = Some(DialogKind::SaveCopyAs);
-        cx.notify();
+    /// Opens the platform's Save a Copy As dialog.
+    fn save_copy_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_native_save(NativeSave::SaveCopyAs, window, cx);
     }
 
     /// Writes the editor buffer to `path` without switching to it.
@@ -8614,20 +8682,16 @@ impl AppShell {
         }
     }
 
-    /// Opens the Rename prompt, prefilled with the current path.
+    /// Opens the platform's save dialog for the new name: renaming an
+    /// untitled buffer is a Save As, a named document moves to the chosen
+    /// path (save, then retire the old file).
     fn rename_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(document) = self.opened() else {
-            // Renaming an untitled buffer is a Save As with a new name.
-            self.dialog = Some(DialogKind::SaveAs);
-            cx.notify();
-            return;
+        let kind = if self.opened().is_some() {
+            NativeSave::Rename
+        } else {
+            NativeSave::SaveAs
         };
-        let current = document.path.to_string_lossy().into_owned();
-        self.path_input.update(cx, |state, cx| {
-            state.set_value(current, window, cx);
-        });
-        self.dialog = Some(DialogKind::Rename);
-        cx.notify();
+        self.start_native_save(kind, window, cx);
     }
 
     /// Writes the editor buffer of the tab at `index` to `path` through the
@@ -9601,33 +9665,20 @@ impl AppShell {
         self.accept_completion(selected, window, cx);
     }
 
-    /// Opens the Settings menu's export prompt with the field cleared.
+    /// Opens the platform's save dialog for the settings export file.
     fn start_export_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.path_input.update(cx, |state, cx| {
-            state.set_value(String::new(), window, cx);
-        });
-        self.dialog = Some(DialogKind::ExportSettings);
-        cx.notify();
+        self.start_native_save(NativeSave::ExportSettings, window, cx);
     }
 
-    /// Opens the Settings menu's import prompt with the field cleared.
+    /// Opens the platform's open dialog for the settings file to adopt.
     fn start_import_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.path_input.update(cx, |state, cx| {
-            state.set_value(String::new(), window, cx);
-        });
-        self.dialog = Some(DialogKind::ImportSettings);
-        cx.notify();
+        self.open_one_via_native_dialog(OpenOne::ImportSettings, window, cx);
     }
 
-    /// Writes the current settings to the chosen file, the reference's
-    /// export: a plain copy of the settings store's own format, so the
-    /// file imports into any installation.
-    fn confirm_export_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let raw = self.path_input.read(cx).value().trim().to_string();
-        if raw.is_empty() {
-            return;
-        }
-        let path = PathBuf::from(raw);
+    /// Writes the current settings to `path`, the reference's export: a
+    /// plain copy of the settings store's own format, so the file imports
+    /// into any installation.
+    fn export_settings_to(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         match PreferencesStore::at(&path).save(&self.preferences) {
             Ok(()) => report_info(
                 "Export Settings",
@@ -9644,16 +9695,11 @@ impl AppShell {
         }
     }
 
-    /// Adopts the chosen file's settings, the reference's import: the file
+    /// Adopts the settings in `path`, the reference's import: the file
     /// loads through the same store that reads the user's own settings —
     /// validated, never guessed at — and the imported values apply to every
     /// open tab and persist, exactly like the Preferences dialog's OK.
-    fn confirm_import_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let raw = self.path_input.read(cx).value().trim().to_string();
-        if raw.is_empty() {
-            return;
-        }
-        let path = PathBuf::from(raw);
+    fn import_settings_from(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let imported = match PreferencesStore::at(&path).load() {
             Ok(LoadedPreferences::Restored { preferences, .. }) => *preferences,
             Ok(LoadedPreferences::Defaults) => {
@@ -12332,19 +12378,13 @@ impl AppShell {
 
     /// Opens the Save Session prompt.
     fn open_save_session_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.start_dialog(DialogKind::SaveSession, window, cx);
+        self.start_native_save(NativeSave::SaveSession, window, cx);
     }
 
-    /// Writes the session to the prompt's path: every open file that still
-    /// exists on disk, the recent list, and the per-file bookmarks. Only
-    /// existing files enter the session, like the reference's
-    /// doesFileExist filter.
-    fn confirm_save_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let raw = self.path_input.read(cx).value().trim().to_string();
-        if raw.is_empty() {
-            return;
-        }
-        let path = PathBuf::from(raw);
+    /// Writes the session to `path`: every open file that still exists on
+    /// disk, the recent list, and the per-file bookmarks. Only existing
+    /// files enter the session, like the reference's doesFileExist filter.
+    fn save_session_to(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let files: Vec<PathBuf> = self
             .open_paths()
             .into_iter()
@@ -12380,20 +12420,15 @@ impl AppShell {
         }
     }
 
-    /// Opens the Load Session prompt.
+    /// Opens the platform's open dialog for the session file to load.
     fn open_load_session_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.start_dialog(DialogKind::LoadSession, window, cx);
+        self.open_one_via_native_dialog(OpenOne::LoadSession, window, cx);
     }
 
-    /// Opens every file the prompt's session file lists, replacing the
+    /// Opens every file the session file `path` lists, replacing the
     /// current tab set after a discard confirmation, the way the
     /// reference's loadSession swaps the window's documents.
-    fn confirm_load_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let raw = self.path_input.read(cx).value().trim().to_string();
-        if raw.is_empty() {
-            return;
-        }
-        let path = PathBuf::from(raw);
+    fn load_session_from(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let limit = self.preferences.general.recent_files_limit;
         let loaded = SessionStore::at(&path).load(limit);
         let files = match loaded {
@@ -12508,19 +12543,163 @@ impl AppShell {
         }
     }
 
-    /// Shows the path prompt for `kind`, pre-filling Save As with the
-    /// active tab's current path when there is one.
-    fn start_dialog(&mut self, kind: DialogKind, window: &mut Window, cx: &mut Context<Self>) {
-        if kind == DialogKind::SaveAs
-            && let Some(document) = self.opened()
-        {
-            let current = document.path.to_string_lossy().into_owned();
-            self.path_input.update(cx, |state, cx| {
-                state.set_value(current, window, cx);
-            });
-        }
+    /// Shows the in-window prompt for `kind`.
+    fn start_dialog(&mut self, kind: DialogKind, _window: &mut Window, cx: &mut Context<Self>) {
         self.dialog = Some(kind);
         cx.notify();
+    }
+
+    // ---- Native file dialogs ---------------------------------------------
+
+    /// The directory a save-style dialog starts in: the open document's
+    /// own folder when there is one, the platform's documents directory
+    /// otherwise.
+    fn save_dialog_directory(&self) -> PathBuf {
+        if let Some(parent) = self.opened().and_then(|document| document.path.parent()) {
+            return parent.to_path_buf();
+        }
+        std::env::var_os("USERPROFILE")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    /// The file name a save-style dialog suggests: the open document's own
+    /// name for Save As / Rename / Save a Copy As, a fixed name for the
+    /// session and settings exports.
+    fn save_dialog_suggested_name(&self, kind: NativeSave) -> Option<String> {
+        match kind {
+            NativeSave::SaveAs | NativeSave::SaveCopyAs | NativeSave::Rename => self
+                .opened()
+                .and_then(|document| document.path.file_name())
+                .map(|name| name.to_string_lossy().into_owned()),
+            NativeSave::SaveSession => Some("session.json".to_string()),
+            NativeSave::ExportSettings => Some("settings.json".to_string()),
+        }
+    }
+
+    /// Presents the platform's own save dialog and runs the operation when
+    /// the reader confirms a path. The dialog starts in the open document's
+    /// folder, suggesting its file name when one applies.
+    fn start_native_save(&mut self, kind: NativeSave, window: &mut Window, cx: &mut Context<Self>) {
+        let directory = self.save_dialog_directory();
+        let suggested = self.save_dialog_suggested_name(kind);
+        let receiver =
+            cx.prompt_for_new_path(&directory, suggested.as_deref());
+        cx.spawn_in(window, async move |this, cx| {
+            let chosen = receiver.await.ok().and_then(|result| result.ok()).flatten();
+            this.update_in(cx, |shell, window, cx| {
+                if let Some(path) = chosen {
+                    shell.confirm_native_save(kind, path, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Runs the save-style operation the native save dialog confirmed.
+    fn confirm_native_save(
+        &mut self,
+        kind: NativeSave,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match kind {
+            NativeSave::SaveAs => self.save_as_to(path, window, cx),
+            NativeSave::SaveCopyAs => self.write_document_copy(&path, window, cx),
+            NativeSave::Rename => self.rename_to(path, window, cx),
+            NativeSave::SaveSession => self.save_session_to(path, window, cx),
+            NativeSave::ExportSettings => self.export_settings_to(path, window, cx),
+        }
+    }
+
+    /// Presents the platform's own open dialog for exactly one file and
+    /// runs the operation when the reader confirms.
+    fn open_one_via_native_dialog(
+        &mut self,
+        kind: OpenOne,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let chosen = receiver
+                .await
+                .ok()
+                .and_then(|result| result.ok())
+                .flatten()
+                .and_then(|paths| paths.into_iter().next());
+            this.update_in(cx, |shell, window, cx| {
+                if let Some(path) = chosen {
+                    shell.confirm_open_one(kind, path, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Runs the single-file operation the native open dialog confirmed.
+    fn confirm_open_one(
+        &mut self,
+        kind: OpenOne,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match kind {
+            OpenOne::LoadSession => self.load_session_from(path, window, cx),
+            OpenOne::ImportSettings => self.import_settings_from(path, window, cx),
+        }
+    }
+
+    /// Saves the active tab's buffer to `path` through the document core's
+    /// atomic save protocol: a named file keeps its line endings, an
+    /// untitled one takes the preferred line ending.
+    fn save_as_to(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let policy = if self.opened().is_some() {
+            EndOfLinePolicy::Preserve
+        } else {
+            EndOfLinePolicy::Normalize(preferred_line_ending(&self.preferences))
+        };
+        let index = self.active;
+        self.write_tab_document(index, &path, policy, window, cx);
+    }
+
+    /// Renames the active document to `new_path`: the save lands first,
+    /// then the old file is retired. An in-place "rename" is just a save;
+    /// only a real move to another path removes the old file, and only
+    /// after the save actually landed (write_tab_document reports its own
+    /// failures and leaves the document untouched then).
+    fn rename_to(&mut self, new_path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let old_path = self.opened().map(|document| document.path.clone());
+        let index = self.active;
+        self.write_tab_document(index, &new_path, EndOfLinePolicy::Preserve, window, cx);
+        let switched = self
+            .opened()
+            .is_some_and(|document| document.path == new_path);
+        if let Some(old_path) = old_path
+            && switched
+            && old_path != new_path
+            && let Err(error) = std::fs::remove_file(&old_path)
+        {
+            report_problem(
+                "Rename",
+                &format!(
+                    "the document was saved to {} but the old file could not be removed: {error}",
+                    new_path.display()
+                ),
+                window,
+                cx,
+            );
+        }
     }
 
     /// Confirms the path prompt and runs the pending operation.
@@ -12543,16 +12722,6 @@ impl AppShell {
             DialogKind::SaveMacroDialog => self.confirm_save_macro_dialog(window, cx),
             DialogKind::Run => self.confirm_run_dialog(window, cx),
             DialogKind::SaveRunCommand => self.confirm_save_run_command(window, cx),
-            DialogKind::SaveSession => self.confirm_save_session(window, cx),
-            DialogKind::LoadSession => self.confirm_load_session(window, cx),
-            DialogKind::OpenWorkspaceRoot => {
-                let raw = self.path_input.read(cx).value().trim().to_string();
-                if !raw.is_empty() {
-                    self.add_workspace_root(PathBuf::from(raw), window, cx);
-                }
-            }
-            DialogKind::ExportSettings => self.confirm_export_settings(window, cx),
-            DialogKind::ImportSettings => self.confirm_import_settings(window, cx),
             // The About box's confirm button just closes the dialog; the
             // Character Panel inserts happen on row click, and the
             // Clipboard History pastes on row click with Clear History on
@@ -12569,64 +12738,6 @@ impl AppShell {
             }
             DialogKind::GitCommit => self.git_commit(window, cx),
             DialogKind::GitClone => self.git_start_clone(window, cx),
-            DialogKind::Open => {
-                let raw = self.path_input.read(cx).value().trim().to_string();
-                if !raw.is_empty() {
-                    self.open_path(PathBuf::from(raw), window, cx);
-                }
-            }
-            DialogKind::SaveAs => {
-                let raw = self.path_input.read(cx).value().trim().to_string();
-                if raw.is_empty() {
-                    return;
-                }
-                let policy = if self.opened().is_some() {
-                    EndOfLinePolicy::Preserve
-                } else {
-                    EndOfLinePolicy::Normalize(preferred_line_ending(&self.preferences))
-                };
-                let index = self.active;
-                self.write_tab_document(index, &PathBuf::from(raw), policy, window, cx);
-            }
-            DialogKind::SaveCopyAs => {
-                let raw = self.path_input.read(cx).value().trim().to_string();
-                if !raw.is_empty() {
-                    self.write_document_copy(&PathBuf::from(raw), window, cx);
-                }
-            }
-            DialogKind::Rename => {
-                let raw = self.path_input.read(cx).value().trim().to_string();
-                if raw.is_empty() {
-                    return;
-                }
-                let new_path = PathBuf::from(raw);
-                let old_path = self.opened().map(|document| document.path.clone());
-                // An in-place "rename" is just a save; only a real move to
-                // another path retires the old file, and only after the
-                // save actually landed (write_tab_document reports its own
-                // failures and leaves the document untouched then).
-                let index = self.active;
-                self.write_tab_document(index, &new_path, EndOfLinePolicy::Preserve, window, cx);
-                let switched = self
-                    .opened()
-                    .is_some_and(|document| document.path == new_path);
-                if let Some(old_path) = old_path
-                    && switched
-                    && old_path != new_path
-                    && let Err(error) = std::fs::remove_file(&old_path)
-                {
-                    report_problem(
-                        "Rename",
-                        &format!(
-                            "the document was saved to {} but the old file could not be \
-                             removed: {error}",
-                            new_path.display()
-                        ),
-                        window,
-                        cx,
-                    );
-                }
-            }
         }
     }
 
@@ -15362,18 +15473,6 @@ section("Backup"),
                             .into_any_element(),
                     ]
                 }
-            }
-            Some(DialogKind::ExportSettings | DialogKind::ImportSettings) => {
-                let hint = match self.dialog {
-                    Some(DialogKind::ExportSettings) => {
-                        "Write the current settings to this settings file."
-                    }
-                    _ => "Read the settings from this file, validate them, and apply them.",
-                };
-                vec![
-                    div().text_size(px(12.)).child(hint).into_any_element(),
-                    bordered(self.dialog_input().into_any_element()),
-                ]
             }
             _ => vec![bordered(self.dialog_input().into_any_element())],
         }

@@ -73,6 +73,15 @@ compare numerically):
   (`notepadrust contributors`), `InstallLocation`, `DisplayIcon`,
   `UninstallString`, `NoModify`/`NoRepair`, `EstimatedSize` (KiB,
   computed after the files land), `URLInfoAbout`.
+- **Open With registration** (opt-in): the main page's checkbox (checked
+  by default; passive and silent runs take the default, `/NS` declines
+  it with the shortcuts) writes the `NotepadRust.Notepad` ProgID, the
+  `Applications\notepad.exe` entry, and the ProgID into
+  `.txt .md .log .ini .cfg .conf .json .toml .yaml .yml .xml .csv`'s
+  `OpenWithProgids` values. This only *offers* Notepad in the Open With
+  menu; no extension's default association changes. The uninstall
+  removes exactly these keys, and the association-change notification
+  fires on install and uninstall.
 - Start Menu shortcut (all users) unless `/NS`; desktop shortcut per
   the finish page's checkbox (passive/silent: created).
 - The uninstaller removes the shortcuts (the desktop entry only when

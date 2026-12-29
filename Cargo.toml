@@ -57,3 +57,30 @@ debug = "line-tables-only"
 [profile.release]
 lto = "thin"
 
+
+# The Windows platform crate carries a compatibility patch: DirectWrite
+# implementations without the font-set matching surface (Wine's dwrite
+# through 12.0-rc2) fall back to the collection-level match, which every
+# DirectWrite implementation provides. Inert on Windows, where the font
+# set path is always available.
+
+# The Windows platform crate carries a compatibility patch: DirectWrite
+# implementations without the font-set matching surface (Wine's dwrite
+# through 12.0-rc2) fall back to the collection-level match, which every
+# DirectWrite implementation provides. Inert on Windows, where the font
+# set path is always available. The whole framework stack is pinned to
+# the fork so the patched crate and its siblings share one graph.
+[patch.crates-io]
+gpui = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui-macros = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_bench_metrics = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_derive_refineable = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_http_client = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_platform = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_platform_windows = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_refineable = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_renderer_d3d11 = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_scheduler = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_shared_string = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_sum_tree = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }
+gpui_util = { git = "https://github.com/notepadrust/gpui", rev = "6560e942b1508d6426a80772abc9a864ab40294b" }

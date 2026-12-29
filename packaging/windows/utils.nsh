@@ -480,4 +480,53 @@ FunctionEnd
 !macroend
 !define NotepadRefreshIcons "!insertmacro NotepadRefreshIcons"
 
+; ---------------------------------------------------------------------------
+; Open With registration
+;
+; The Open With integration never takes a default association: it adds the
+; Notepad ProgID to each text file type's Open With list and registers the
+; binary in the Applications tree, so the "Open with" menu and
+; "Choose another app" can select Notepad. The reader's existing defaults
+; stay untouched; the uninstall removes exactly these keys.
+; ---------------------------------------------------------------------------
+
+!macro NotepadOpenWithAdd
+  WriteRegStr SHCTX "Software\Classes\NotepadRust.Notepad" "" "Notepad Document"
+  WriteRegStr SHCTX "Software\Classes\NotepadRust.Notepad" "FriendlyTypeName" "Notepad Document"
+  WriteRegStr SHCTX "Software\Classes\NotepadRust.Notepad\DefaultIcon" "" "$INSTDIR\notepad.exe"
+  WriteRegStr SHCTX "Software\Classes\NotepadRust.Notepad\shell\open\command" "" '"$INSTDIR\notepad.exe" "%1"'
+  WriteRegStr SHCTX "Software\Classes\Applications\notepad.exe\shell\open\command" "" '"$INSTDIR\notepad.exe" "%1"'
+  !insertmacro NotepadOpenWithEach add
+!macroend
+
+!macro NotepadOpenWithRemove
+  DeleteRegKey SHCTX "Software\Classes\NotepadRust.Notepad"
+  DeleteRegKey SHCTX "Software\Classes\Applications\notepad.exe"
+  !insertmacro NotepadOpenWithEach remove
+!macroend
+
+!macro NotepadOpenWithEach ADDREMOVE
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .txt
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .md
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .log
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .ini
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .cfg
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .conf
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .json
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .toml
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .yaml
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .yml
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .xml
+  !insertmacro NotepadOpenWithOne ${ADDREMOVE} .csv
+!macroend
+
+!macro NotepadOpenWithOne ADDREMOVE EXT
+  !if "${ADDREMOVE}" == "add"
+    WriteRegStr SHCTX "Software\Classes\${EXT}\OpenWithProgids" "NotepadRust.Notepad" ""
+  !else
+    DeleteRegValue SHCTX "Software\Classes\${EXT}\OpenWithProgids" "NotepadRust.Notepad"
+    DeleteRegKey /ifempty SHCTX "Software\Classes\${EXT}\OpenWithProgids"
+  !endif
+!macroend
+
 !endif ; NOTEPAD_UTILS_NSH

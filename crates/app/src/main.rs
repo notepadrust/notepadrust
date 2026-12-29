@@ -6,6 +6,7 @@ mod clipboard_history;
 mod language_config;
 mod plugin_bridge;
 mod shell;
+mod single_instance;
 mod syntax_bridge;
 mod themes;
 pub mod update;
@@ -24,6 +25,7 @@ use shell::{
     APP_NAME, AppShell, LaunchCursor, MenuBarState, OpenedDocument, Startup, StartupDocument,
     install_menus, restored_window_bounds,
 };
+use single_instance::{InstanceLaunch, coordinate};
 
 /// Decodes `path` strictly. A file that cannot be read or decoded yields
 /// `None` and is skipped by session restore (already reported to stderr),
@@ -112,13 +114,14 @@ fn load_session(preferences: &Preferences) -> (SessionState, Option<String>) {
 /// The command line split into its parts: the file paths to open, whether
 /// `-nosession` asked to skip the last-session restore, the session file
 /// `-openSession` points at, whether `-ro` opened the command-line files
-/// read-only, and where `-n`/`-c`/`-p` asked the caret to start (the
-/// reference's getNumberFromParam flags: attached numbers, `-p` winning
-/// over the `-n`/`-c` pair, and an invalid or missing number meaning no
-/// jump).
+/// read-only, whether `-multi` asked for a second instance, and where
+/// `-n`/`-c`/`-p` asked the caret to start (the reference's
+/// getNumberFromParam flags: attached numbers, `-p` winning over the
+/// `-n`/`-c` pair, and an invalid or missing number meaning no jump).
 fn parse_launch_arguments(arguments: &[String]) -> LaunchArguments {
     let mut files = Vec::new();
     let mut nosession = false;
+    let mut multi = false;
     let mut open_session: Option<String> = None;
     let mut read_only = false;
     let mut line: Option<u64> = None;
@@ -146,6 +149,7 @@ fn parse_launch_arguments(arguments: &[String]) -> LaunchArguments {
         }
         match argument.as_str() {
             "-nosession" => nosession = true,
+            "-multi" => multi = true,
             // The reference's read-only launch flag for the command-line
             // files. Its stronger `-fullReadOnly…` modes have no
             // counterpart here yet.
@@ -163,6 +167,7 @@ fn parse_launch_arguments(arguments: &[String]) -> LaunchArguments {
     LaunchArguments {
         files,
         nosession,
+        multi,
         open_session,
         read_only,
         cursor,
@@ -173,6 +178,7 @@ fn parse_launch_arguments(arguments: &[String]) -> LaunchArguments {
 struct LaunchArguments {
     files: Vec<String>,
     nosession: bool,
+    multi: bool,
     open_session: Option<String>,
     read_only: bool,
     cursor: Option<LaunchCursor>,
@@ -335,17 +341,29 @@ fn main() {
     }
     // Every path after the program name opens in its own tab; `-nosession`
     // skips the last-session restore, `-openSession <file>` loads a named
-    // session instead, `-ro` opens the command-line files read-only, and
-    // `-n`/`-c`/`-p` place the caret, the reference's startup flags.
+    // session instead, `-ro` opens the command-line files read-only,
+    // `-multi` starts a second instance, and `-n`/`-c`/`-p` place the
+    // caret, the reference's startup flags.
     let raw_arguments: Vec<String> = env::args().skip(1).collect();
     let launch = parse_launch_arguments(&raw_arguments);
     let LaunchArguments {
         files: arguments,
         nosession,
+        multi,
         open_session,
         read_only,
         cursor: startup_cursor,
     } = launch;
+    // A Notepad that already runs takes this launch's files and comes to
+    // the foreground; this process exits, like the reference's
+    // single-instance behaviour. `-multi` skips the takeover, and the
+    // primary keeps the receiver the shell polls for every later launch's
+    // files.
+    let forwarded = match coordinate(multi, &arguments) {
+        InstanceLaunch::Forwarded => return,
+        InstanceLaunch::Primary(receiver) => Some(receiver),
+        InstanceLaunch::Independent => None,
+    };
     let (preferences, problem) = load_preferences();
     if let Some(problem) = &problem {
         eprintln!("{problem}");
@@ -454,6 +472,7 @@ fn main() {
                         Startup {
                             documents: startup,
                             cursor: startup_cursor,
+                            forwarded,
                         },
                         preferences,
                         session,
@@ -498,6 +517,13 @@ mod tests {
         assert!(launch.files.is_empty());
         assert!(launch.nosession);
         assert_eq!(launch.open_session, None);
+    }
+
+    #[test]
+    fn multi_flag_is_recognized_and_not_a_path() {
+        let launch = parse_launch_arguments(&args(&["-multi", "a.txt"]));
+        assert!(launch.multi);
+        assert_eq!(launch.files, args(&["a.txt"]));
     }
 
     #[test]

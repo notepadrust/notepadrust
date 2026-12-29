@@ -68,6 +68,7 @@ Var NotepadDivider         ; the footer divider STATIC handle
 Var NotepadAction          ; the primary action BUTTON handle
 Var NotepadLink            ; the secondary action BUTTON handle
 Var NotepadCheckbox        ; a checkbox handle (the main page's shortcut choice)
+Var NotepadOpenWithBox     ; a checkbox handle (the main page's Open With choice)
 
 Var NotepadPassive         ; /P: progress only, no prompts
 Var NotepadUpdate          ; /UPDATE: the in-app updater launched us
@@ -76,6 +77,7 @@ Var NotepadRelaunch        ; /R: relaunch the app after installing
 Var NotepadRelaunchArgs    ; /ARGS value forwarded to the relaunched app
 Var NotepadLaunchApp       ; the finish page's launch choice
 Var NotepadDesktopShortcut ; the finish page's desktop-shortcut choice
+Var NotepadOpenWith        ; the main page's Open With registration choice
 Var NotepadOldVersion      ; the installed DisplayVersion, if any
 Var NotepadCompare         ; the installed version's relation to this build
 Var NotepadInner           ; NSIS's id-less inner dialog (the instfiles host)
@@ -113,6 +115,7 @@ LangString NotepadUpgrading ${LANG_ENGLISH} "Upgrading Notepad..."
 LangString NotepadInstalledTitle ${LANG_ENGLISH} "Notepad is installed"
 LangString NotepadInstalledBody ${LANG_ENGLISH} "Version ${DISPLAYVERSION} is ready to use."
 LangString NotepadDesktopShortcut ${LANG_ENGLISH} "Create a desktop shortcut"
+LangString NotepadOpenWith ${LANG_ENGLISH} "Offer Notepad in the $\"Open with$\" menu for text files"
 LangString NotepadLaunch ${LANG_ENGLISH} "Launch Notepad"
 LangString NotepadClose ${LANG_ENGLISH} "Close"
 LangString NotepadFinish ${LANG_ENGLISH} "Finish"
@@ -836,6 +839,13 @@ Function NotepadPageMain
   Call NotepadCreateCheckbox
   Pop $NotepadCheckbox
 
+  ; The Open With registration: an explicit, reversible opt-in that
+  ; never takes a default association (the reader picks Notepad from
+  ; the Open With menu themselves). Checked by default.
+  !insertmacro NotepadCheckboxAt 204 288 332 "$(NotepadOpenWith)" 1
+  Call NotepadCreateCheckbox
+  Pop $NotepadOpenWithBox
+
   ; The footer: divider, Cancel, and the primary action. A downgrade
   ; leaves the primary disabled; the Leave function blocks Enter too.
   Call NotepadCreateDivider
@@ -908,9 +918,10 @@ Function NotepadPageMainLeave
     MessageBox MB_ICONSTOP "$(NotepadStatusDowngrade)"
     Abort
   ${EndIf}
-  ; The shortcut choice is read before the pages advance, so the
-  ; section's own shortcut step can act on it.
+  ; The shortcut and Open With choices are read before the pages
+  ; advance, so the section's own steps can act on them.
   ${NSD_GetState} $NotepadCheckbox $NotepadDesktopShortcut
+  ${NSD_GetState} $NotepadOpenWithBox $NotepadOpenWith
 FunctionEnd
 
 ; ---------------------------------------------------------------------------

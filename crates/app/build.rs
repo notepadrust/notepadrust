@@ -35,6 +35,9 @@ fn main() {
     // reference must be absolute to resolve, and the resource compiler
     // only understands Windows-style backslash separators. The icon
     // lives with the workspace's shared assets, not inside the crate.
+    // A cross-compiling Unix host runs llvm-rc instead, which takes the
+    // path with its native separators, so only a Windows host rewrites
+    // them.
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").expect("cargo sets the manifest dir");
     let icon = std::path::Path::new(&manifest_dir)
         .join("..")
@@ -42,10 +45,12 @@ fn main() {
         .join("assets")
         .join("icons")
         .join("notepad.ico");
-    let icon = icon
-        .to_str()
-        .expect("the icon path is valid UTF-8")
-        .replace('/', "\\");
+    let icon = icon.to_str().expect("the icon path is valid UTF-8");
+    let icon = if env::consts::OS == "windows" {
+        icon.replace('/', "\\")
+    } else {
+        icon.to_string()
+    };
     resource.set_icon(&icon);
     resource.set("FileDescription", "Notepad");
     resource.set("ProductName", "Notepad");
