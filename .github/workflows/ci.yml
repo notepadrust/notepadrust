@@ -250,6 +250,71 @@ jobs:
       - name: Build release binary
         run: cargo build --release -p notepad
 
+  visuals:
+    name: Capture application visuals
+    needs: [windows-build]
+    # A manual dispatch records the running application's real UI on the
+    # runner's own desktop (PrintWindow captures the window's rendered
+    # surface; SendKeys drives the interactions) and publishes the frames
+    # as a demo release, the way the family's other repositories do.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@f16c1c1d7f83b6d336ad6aaaa0feeae1b07d2cf4 # v2.8.0
+
+      - name: Build release binary
+        run: cargo build --release -p notepad
+        env:
+          RUST_MIN_STACK: "33554432"
+
+      - name: Capture the application's UI
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\capture-app-visuals.ps1 `
+            -ExePath target\release\notepad.exe -OutDir visuals
+
+      - name: Inspect the capture (the frames must show the editor)
+        shell: powershell
+        run: |
+          $pngs = Get-ChildItem visuals -Filter *.png
+          if ($pngs.Count -lt 4) { throw "expected at least 4 named states, got $($pngs.Count)" }
+          Add-Type -AssemblyName System.Drawing
+          $blank = 0
+          foreach ($png in $pngs) {
+            $bmp = [System.Drawing.Bitmap]::FromFile($png.FullName)
+            # a window that never presented stays one flat colour
+            $colors = New-Object 'System.Collections.Generic.HashSet[System.Drawing.Color]'
+            for ($x = 0; $x -lt $bmp.Width; $x += 24) {
+              for ($y = 0; $y -lt $bmp.Height; $y += 24) { [void]$colors.Add($bmp.GetPixel($x, $y)) }
+            }
+            $bmp.Dispose()
+            if ($colors.Count -lt 8) { $blank++; Write-Host "flat capture: $($png.Name) ($($colors.Count) sampled colours)" }
+          }
+          if ($blank -gt 0) { throw "$blank of $($pngs.Count) captures are flat — the window did not render" }
+
+      - name: Publish the demo release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="visuals-demo"
+          stamp=$(date -u +%Y%m%d-%H%M%S)
+          release_tag="${tag}-${stamp}"
+          title="Application visuals (${stamp})"
+          gh release create "$release_tag" visuals/*.png visuals/notepad-demo.gif \
+            --title "$title" --notes "Captured on a Windows runner at commit ${GITHUB_SHA::7}." \
+            --latest=false --prerelease
+
   release-dev:
     name: Publish development prerelease
     needs: [changes, windows-build]
