@@ -64,19 +64,17 @@ function Send([string]$Keys) {
 # Clicks at a client offset of the window's outer rect (the runner's real
 # desktop delivers the click, which gives the editor keyboard focus the
 # same way a user's first click does).
-# Types text by posting WM_CHAR straight to the window procedure: the
-    # message needs no keyboard focus, and the editor's IME path consumes
-    # it exactly like typed input.
+# Types through the real input stream. The WM_CHAR experiment showed the
+# window procedure drops a bare WM_CHAR that did not follow one of its own
+# WM_KEYDOWNs, so the characters must ride the session's input queue - and
+# with the window pinned topmost and clicked, that queue is ours.
 function Type-Text([IntPtr]$Handle, [string]$Text) {
-    foreach ($ch in $Text.ToCharArray()) {
-        [void][Shot]::PostMessage($Handle, 0x102, [IntPtr]$ch, [IntPtr]::Zero)  # WM_CHAR
-        Start-Sleep -Milliseconds 25
-    }
+    [System.Windows.Forms.SendKeys]::SendWait($Text)
     Start-Sleep -Milliseconds 500
 }
 
 function Press-Enter([IntPtr]$Handle) {
-    [void][Shot]::PostMessage($Handle, 0x102, [IntPtr]13, [IntPtr]::Zero)  # WM_CHAR CR
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
     Start-Sleep -Milliseconds 400
 }
 
