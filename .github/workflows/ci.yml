@@ -287,7 +287,7 @@ jobs:
         shell: powershell
         run: |
           $pngs = Get-ChildItem visuals -Filter *.png
-          if ($pngs.Count -lt 4) { throw "expected at least 4 named states, got $($pngs.Count)" }
+          if ($pngs.Count -lt 20) { throw "expected at least 20 captures, got $($pngs.Count)" }
           Add-Type -AssemblyName System.Drawing
           $blank = 0
           foreach ($png in $pngs) {
@@ -302,6 +302,30 @@ jobs:
           }
           if ($blank -gt 0) { throw "$blank of $($pngs.Count) captures are flat — the window did not render" }
 
+      - name: Upload the capture artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-visuals
+          path: visuals/*.png
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Assemble the demo GIF (WPF's own GIF encoder)
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName PresentationCore
+          $encoder = New-Object System.Windows.Media.Imaging.GifBitmapEncoder
+          Get-ChildItem visuals -Filter "frame-*.png" | Sort-Object Name | ForEach-Object {
+            $frame = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($_.FullName))
+            $encoder.Frames.Add($frame)
+          }
+          if ($encoder.Frames.Count -lt 12) { throw "too few frames for the GIF: $($encoder.Frames.Count)" }
+          $out = Join-Path visuals "notepad-demo.gif"
+          $stream = [System.IO.File]::Create($out)
+          $encoder.Save($stream)
+          $stream.Dispose()
+          Write-Host "saved $out ($((Get-Item $out).Length) bytes)"
+
       - name: Publish the demo release
         shell: bash
         env:
@@ -311,7 +335,9 @@ jobs:
           stamp=$(date -u +%Y%m%d-%H%M%S)
           release_tag="${tag}-${stamp}"
           title="Application visuals (${stamp})"
-          gh release create "$release_tag" visuals/*.png visuals/notepad-demo.gif \
+          gh release create "$release_tag" visuals/01-fresh-launch.png visuals/02-typed.png \
+            visuals/03-file-menu.png visuals/04-find.png visuals/06-opened-from-command-line.png \
+            visuals/notepad-demo.gif \
             --title "$title" --notes "Captured on a Windows runner at commit ${GITHUB_SHA::7}." \
             --latest=false --prerelease
 

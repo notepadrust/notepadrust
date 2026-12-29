@@ -1,5 +1,5 @@
 # Captures the running application's real UI on a Windows runner: PNGs of
-# each state and a GIF assembled from the frame sequence.
+# each state and an animated GIF assembled with WPF's own GIF encoder.
 #
 # The technique is PrintWindow(PW_RENDERFULLCONTENT): the window renders
 # its own surface into the capture regardless of what the session's
@@ -86,33 +86,21 @@ try {
     Send "{ESC}"
     Start-Sleep -Milliseconds 400
 
-    # ---- frames for the GIF: type and watch the caret ----
-    $frames = @()
+    # ---- 5. frames for the GIF: type and watch the caret ----
     for ($i = 0; $i -lt 24; $i++) {
         $name = "frame-{0:d2}.png" -f $i
         if ($i -eq 6)  { Send "The GIF line." }
         if ($i -eq 14) { Send "{ENTER}" }
         if ($i -eq 18) { Send "^{END}" }
         Save-WindowPng $hwnd $name
-        $frames += Join-Path $OutDir $name
         Start-Sleep -Milliseconds 180
     }
-
-    # ---- assemble the GIF (ffmpeg is preinstalled on the runners) ----
-    $gif = Join-Path $OutDir "notepad-demo.gif"
-    $pattern = Join-Path $OutDir "frame-%02d.png"
-    & ffmpeg -y -loglevel error -framerate 5 -i $pattern -loop 0 $gif
-    if ($LASTEXITCODE) { Write-Warning "ffmpeg GIF assembly failed ($LASTEXITCODE); the PNG frames remain in $OutDir" }
-    else { Write-Host "saved notepad-demo.gif" }
-
-    # ---- clean the individual frames, keep the named states ----
-    Get-ChildItem $OutDir -Filter "frame-*.png" | Remove-Item -Force
 } finally {
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
     Start-Sleep -Milliseconds 500
 }
 
-# ---- 6. command-line file opening: two files, two tabs ----
+# ---- 6. command-line file opening: the file lands in a tab ----
 $doc = Join-Path ([System.IO.Path]::GetTempPath()) "notepad-visual.txt"
 Set-Content -Path $doc -Value "The quick brown fox jumps over the lazy dog.`r`nOpened from the command line."
 $p2 = Start-Process -FilePath $ExePath -ArgumentList "`"$doc`"" -PassThru
