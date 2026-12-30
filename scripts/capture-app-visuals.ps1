@@ -135,9 +135,9 @@ try {
 # known path directly (no dialog for a named document), and the atomic
 # save rewrites the file on disk ----
 $target = Join-Path ([System.IO.Path]::GetTempPath()) "notepad-visual.txt"
-Set-Content -Path $target -Value "The quick brown fox jumps over the lazy dog.\r\nOpened from the command line."
+Set-Content -Path $target -Value "The quick brown fox jumps over the lazy dog." -Encoding ascii
 $before = (Get-Item $target).LastWriteTimeUtc
-$p = Start-Process -FilePath $ExePath -ArgumentList "`\"$target`\"" -PassThru
+$p = Start-Process -FilePath $ExePath -ArgumentList $target -PassThru
 try {
     $hwnd = Wait-MainWindow $p
     Pin-Topmost $hwnd
