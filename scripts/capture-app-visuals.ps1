@@ -29,6 +29,7 @@ Add-Type 'using System; using System.Runtime.InteropServices; using System.Text;
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     public delegate bool EnumProc(IntPtr h, IntPtr l); }'
 [void][Shot]::SetProcessDPIAware()
+Add-Type -AssemblyName System.Windows.Forms
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
