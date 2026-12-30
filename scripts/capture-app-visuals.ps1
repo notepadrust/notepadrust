@@ -90,12 +90,12 @@ try {
     Click-At $hwnd 520 400
     Open-Menu $hwnd 64       # Edit
     Save-WindowPng $hwnd "02-edit-menu.png"
-    Click-At $hwnd 90 194    # the Paste row
+    Click-At $hwnd 90 187    # the Paste row
     Start-Sleep -Milliseconds 900
     Set-Clipboard -Value "Second line pasted the same way."
     Click-At $hwnd 520 400
     Open-Menu $hwnd 64
-    Click-At $hwnd 90 194
+    Click-At $hwnd 90 187
     Start-Sleep -Milliseconds 900
     Save-WindowPng $hwnd "03-pasted-text.png"
 } finally {
@@ -113,12 +113,12 @@ try {
     Set-Clipboard -Value "Hello from the clipboard paste test."
     Click-At $hwnd 520 400
     Open-Menu $hwnd 64
-    Click-At $hwnd 90 194
+    Click-At $hwnd 90 187
     Start-Sleep -Milliseconds 900
     Set-Clipboard -Value "Second line pasted the same way."
     Click-At $hwnd 520 400
     Open-Menu $hwnd 64
-    Click-At $hwnd 90 194
+    Click-At $hwnd 90 187
     Start-Sleep -Milliseconds 900
 
     # File > Save As... on the untitled buffer opens the platform dialog
@@ -145,7 +145,7 @@ try {
     # Save: the dialog's primary button, bottom-right beside Cancel
     $dr = New-Object Shot+RECT
     [void][Shot]::GetWindowRect($dlg, [ref]$dr)
-    [void][Shot]::SetCursorPos($dr.R - 120, $dr.B - 20)
+    [void][Shot]::SetCursorPos($dr.R - 166, $dr.B - 60)
     Start-Sleep -Milliseconds 150
     [void][Shot]::mouse_event(2, 0, 0, 0, [System.UIntPtr]::Zero)
     Start-Sleep -Milliseconds 60
