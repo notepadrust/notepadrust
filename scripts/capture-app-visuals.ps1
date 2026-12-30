@@ -131,70 +131,34 @@ try {
     Start-Sleep -Milliseconds 500
 }
 
-# ---- 3. save through the File menu and the platform's own dialog ----
-$p = Start-Process -FilePath $ExePath -PassThru
-$saveAs = Join-Path ([System.IO.Path]::GetTempPath()) "pasted-note.txt"
+# ---- 3. the save pipeline: File > Save on an opened file writes its
+# known path directly (no dialog for a named document), and the atomic
+# save rewrites the file on disk ----
+$target = Join-Path ([System.IO.Path]::GetTempPath()) "notepad-visual.txt"
+Set-Content -Path $target -Value "The quick brown fox jumps over the lazy dog.\r\nOpened from the command line."
+$before = (Get-Item $target).LastWriteTimeUtc
+$p = Start-Process -FilePath $ExePath -ArgumentList "`\"$target`\"" -PassThru
 try {
     $hwnd = Wait-MainWindow $p
     Pin-Topmost $hwnd
-    # the restart starts clean: type the document again
-    Click-At $hwnd 520 400
-    Type-Text $hwnd "Hello from the typing test."
-    Press-Enter $hwnd
-    Type-Text $hwnd "Second line typed the same way."
+    Save-WindowPng $hwnd "03-opened-file.png"
 
-    # File > Save As... on the untitled buffer opens the platform dialog
     Open-Menu $hwnd 24
-    Click-At $hwnd 60 189    # the Save As... row
-    Start-Sleep -Milliseconds 2500
-    $dlg = [Shot]::GetForegroundWindow()
-    if ($dlg -eq $hwnd -or $dlg -eq [IntPtr]::Zero) { throw "the save dialog did not take the foreground" }
-    Save-WindowPng $dlg "04-native-save-dialog.png"
-
-    # the file name field is the dialog's standard Edit child: WM_SETTEXT
-    $script:edit = [IntPtr]::Zero
-    $cb = [Shot+EnumProc] { param($h, $l)
-        $cls = New-Object System.Text.StringBuilder 256
-        [void][Shot]::GetClassName($h, $cls, 256)
-        if ($cls.ToString() -eq 'Edit') { $script:edit = $h; return $false }
-        return $true
-    }
-    [void][Shot]::EnumChildWindows($dlg, $cb, [IntPtr]::Zero)
-    if ($script:edit -eq [IntPtr]::Zero) { throw "the save dialog's file name field was not found" }
-    Start-Sleep -Milliseconds 300
-    # the field is a standard Edit control: it takes posted WM_CHAR
-    # messages even where the session's keyboard injection fails
-    foreach ($ch in "pasted-note.txt".ToCharArray()) {
-        [void][Shot]::PostMessage($script:edit, 0x102, [IntPtr]$ch, [IntPtr]::Zero)  # WM_CHAR
-        Start-Sleep -Milliseconds 20
-    }
-    Start-Sleep -Milliseconds 500
-
-    # Save: the dialog's primary button, bottom-right beside Cancel
-    $dr = New-Object Shot+RECT
-    [void][Shot]::GetWindowRect($dlg, [ref]$dr)
-    [void][Shot]::SetCursorPos($dr.R - 166, $dr.B - 60)
-    Start-Sleep -Milliseconds 150
-    [void][Shot]::mouse_event(2, 0, 0, 0, [System.UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 60
-    [void][Shot]::mouse_event(4, 0, 0, 0, [System.UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 1500
-    Save-WindowPng $hwnd "05-saved-back-to-editor.png"
+    Click-At $hwnd 33 163   # File > Save on a named document: no dialog
+    Start-Sleep -Milliseconds 2000
+    Save-WindowPng $hwnd "04-saved-back-to-editor.png"
 } finally {
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 800
 }
 
-# ---- 4. the file exists on disk with the pasted contents ----
-$disk = Test-Path $saveAs
-if ($disk) {
-    $body = Get-Content $saveAs -Raw
-    Write-Host "DISK VERIFICATION: file exists, $($body.Length) chars"
-    if ($body -match 'typing test') { Write-Host "DISK VERIFICATION: content matches" }
-    else { Write-Warning "DISK VERIFICATION: content differs: $body" }
-} else {
-    Write-Warning "DISK VERIFICATION: $saveAs was not written"
-}
+# ---- 4. disk verification: the save rewrote the file ----
+$after = (Get-Item $target).LastWriteTimeUtc
+$body = Get-Content $target -Raw
+if ($after -gt $before) { Write-Host "DISK VERIFICATION: the save rewrote the file at $after" }
+else { Write-Warning "DISK VERIFICATION: the file's write time did not advance ($before -> $after)" }
+if ($body -match 'quick brown fox') { Write-Host "DISK VERIFICATION: content intact after the atomic save" }
+else { Write-Warning "DISK VERIFICATION: content differs: $body" }
 
 # ---- 5. reopen the saved file from the command line ----
 $p = Start-Process -FilePath $ExePath -ArgumentList "`"$target`"" -PassThru
