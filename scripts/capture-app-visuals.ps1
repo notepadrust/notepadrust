@@ -78,6 +78,38 @@ function Open-Menu([IntPtr]$Handle, [int]$X) {
     Start-Sleep -Milliseconds 700
 }
 
+# Types by posting WM_KEYDOWN/WM_KEYUP pairs whose lparam carries the
+# scan code the framework parses - delivery goes straight to the window
+# procedure and depends on nothing outside the application.
+$WM_KEYDOWN = 0x100; $WM_KEYUP = 0x101
+
+function Post-Key([IntPtr]$Handle, [uint16]$vk, [uint16]$scan, [bool]$up) {
+    $flags = [uint32]1 -bor ([uint32]$scan -shl 16)
+    if ($up) { $flags = $flags -bor 0xC0000000 }
+    $msg = $WM_KEYDOWN
+    if ($up) { $msg = $WM_KEYUP }
+    [void][Shot]::PostMessage($Handle, $msg, [IntPtr]$vk, [IntPtr]$flags)
+    Start-Sleep -Milliseconds 15
+}
+
+function Type-Text([IntPtr]$Handle, [string]$Text) {
+    foreach ($ch in $Text.ToCharArray()) {
+        $scanned = [Shot]::VkKeyScanW($ch)
+        $vk = [uint16]($scanned -band 0xFF)
+        $scan = [uint16][Shot]::MapVirtualKeyW($vk, 0)  # MAPVK_VK_TO_VSC
+        Post-Key $Handle $vk $scan $false
+        Post-Key $Handle $vk $scan $true
+        Start-Sleep -Milliseconds 20
+    }
+    Start-Sleep -Milliseconds 400
+}
+
+function Press-Enter([IntPtr]$Handle) {
+    Post-Key $Handle 0x0D 0x1C $false
+    Post-Key $Handle 0x0D 0x1C $true
+    Start-Sleep -Milliseconds 400
+}
+
 # ---- 1. fresh launch with an empty document ----
 $p = Start-Process -FilePath $ExePath -PassThru
 try {
