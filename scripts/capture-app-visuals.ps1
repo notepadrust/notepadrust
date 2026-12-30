@@ -162,10 +162,12 @@ try {
     [void][Shot]::EnumChildWindows($dlg, $cb, [IntPtr]::Zero)
     if ($script:edit -eq [IntPtr]::Zero) { throw "the save dialog's file name field was not found" }
     Start-Sleep -Milliseconds 300
-    # the field is a standard Edit control with focus from the dialog:
-    # the session's real input reaches it where the framework's own path
-    # does not
-    [System.Windows.Forms.SendKeys]::SendWait("pasted-note.txt")
+    # the field is a standard Edit control: it takes posted WM_CHAR
+    # messages even where the session's keyboard injection fails
+    foreach ($ch in "pasted-note.txt".ToCharArray()) {
+        [void][Shot]::PostMessage($script:edit, 0x102, [IntPtr]$ch, [IntPtr]::Zero)  # WM_CHAR
+        Start-Sleep -Milliseconds 20
+    }
     Start-Sleep -Milliseconds 500
 
     # Save: the dialog's primary button, bottom-right beside Cancel
