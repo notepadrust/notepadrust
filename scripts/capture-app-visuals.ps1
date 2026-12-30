@@ -197,7 +197,7 @@ if ($disk) {
 }
 
 # ---- 5. reopen the saved file from the command line ----
-$p = Start-Process -FilePath $ExePath -ArgumentList "`"$saveAs`"" -PassThru
+$p = Start-Process -FilePath $ExePath -ArgumentList "`"$target`"" -PassThru
 try {
     $hwnd = Wait-MainWindow $p
     Pin-Topmost $hwnd
