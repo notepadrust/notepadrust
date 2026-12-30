@@ -85,19 +85,12 @@ try {
     Pin-Topmost $hwnd
     Save-WindowPng $hwnd "01-fresh-launch.png"
 
-    # ---- 2. "typing" through the clipboard and the Edit menu's Paste ----
-    Set-Clipboard -Value "Hello from the clipboard paste test."
+    # ---- 2. typing through posted key pairs ----
     Click-At $hwnd 520 400
-    Open-Menu $hwnd 64       # Edit
-    Save-WindowPng $hwnd "02-edit-menu.png"
-    Click-At $hwnd 90 187    # the Paste row
-    Start-Sleep -Milliseconds 900
-    Set-Clipboard -Value "Second line pasted the same way."
-    Click-At $hwnd 520 400
-    Open-Menu $hwnd 64
-    Click-At $hwnd 90 187
-    Start-Sleep -Milliseconds 900
-    Save-WindowPng $hwnd "03-pasted-text.png"
+    Type-Text $hwnd "Hello from the typing test."
+    Press-Enter $hwnd
+    Type-Text $hwnd "Second line typed the same way."
+    Save-WindowPng $hwnd "02-typed-text.png"
 } finally {
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
     Start-Sleep -Milliseconds 500
@@ -109,17 +102,11 @@ $saveAs = Join-Path ([System.IO.Path]::GetTempPath()) "pasted-note.txt"
 try {
     $hwnd = Wait-MainWindow $p
     Pin-Topmost $hwnd
-    # the restart starts clean: paste the document again
-    Set-Clipboard -Value "Hello from the clipboard paste test."
+    # the restart starts clean: type the document again
     Click-At $hwnd 520 400
-    Open-Menu $hwnd 64
-    Click-At $hwnd 90 187
-    Start-Sleep -Milliseconds 900
-    Set-Clipboard -Value "Second line pasted the same way."
-    Click-At $hwnd 520 400
-    Open-Menu $hwnd 64
-    Click-At $hwnd 90 187
-    Start-Sleep -Milliseconds 900
+    Type-Text $hwnd "Hello from the typing test."
+    Press-Enter $hwnd
+    Type-Text $hwnd "Second line typed the same way."
 
     # File > Save As... on the untitled buffer opens the platform dialog
     Open-Menu $hwnd 24
@@ -139,7 +126,11 @@ try {
     }
     [void][Shot]::EnumChildWindows($dlg, $cb, [IntPtr]::Zero)
     if ($script:edit -eq [IntPtr]::Zero) { throw "the save dialog's file name field was not found" }
-    [void][Shot]::SetWindowText($script:edit, $saveAs)
+    Start-Sleep -Milliseconds 300
+    # the field is a standard Edit control with focus from the dialog:
+    # the session's real input reaches it where the framework's own path
+    # does not
+    [System.Windows.Forms.SendKeys]::SendWait("pasted-note.txt")
     Start-Sleep -Milliseconds 500
 
     # Save: the dialog's primary button, bottom-right beside Cancel
@@ -162,7 +153,7 @@ $disk = Test-Path $saveAs
 if ($disk) {
     $body = Get-Content $saveAs -Raw
     Write-Host "DISK VERIFICATION: file exists, $($body.Length) chars"
-    if ($body -match 'clipboard paste test') { Write-Host "DISK VERIFICATION: content matches" }
+    if ($body -match 'typing test') { Write-Host "DISK VERIFICATION: content matches" }
     else { Write-Warning "DISK VERIFICATION: content differs: $body" }
 } else {
     Write-Warning "DISK VERIFICATION: $saveAs was not written"

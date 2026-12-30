@@ -335,8 +335,8 @@ jobs:
           stamp=$(date -u +%Y%m%d-%H%M%S)
           release_tag="${tag}-${stamp}"
           title="Application visuals (${stamp})"
-          gh release create "$release_tag" visuals/01-fresh-launch.png visuals/02-edit-menu.png \
-            visuals/03-pasted-text.png visuals/04-native-save-dialog.png \
+          gh release create "$release_tag" visuals/01-fresh-launch.png visuals/02-typed-text.png \
+            visuals/03-typed-text.png visuals/04-native-save-dialog.png \
             visuals/05-saved-back-to-editor.png visuals/06-reopened-from-command-line.png \
             visuals/notepad-demo.gif \
             --title "$title" --notes "Captured on a Windows runner at commit ${GITHUB_SHA::7}." \
